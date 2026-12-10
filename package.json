@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node --watch server.mjs"
+    "start": "node --watch server.mjs",
+    "service:install": "node service.mjs install",
+    "service:start": "node service.mjs start",
+    "service:stop": "node service.mjs stop",
+    "service:remove": "node service.mjs remove"
   }
 }

@@ -19,30 +19,14 @@ npm start
 
 A scheduled task named **Sprint Dashboard** runs `keep-running.mjs` when you log in. It starts the server again if it stops or when `server.mjs` or anything in `server/` changes, and writes to `server.log`. You don't need `npm start` while it is on.
 
-Stop it until the next 5-minute check or login:
+Run these from this folder:
 
-```powershell
-Stop-ScheduledTask -TaskName 'Sprint Dashboard'; Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -match 'sprint-dashboard' | ForEach-Object { Stop-Process -Id $_.ProcessId }
-```
-
-Remove it for good (run the line above afterwards):
-
-```powershell
-Unregister-ScheduledTask -TaskName 'Sprint Dashboard' -Confirm:$false
-```
-
-To set it up again, for example on another machine, run this from this folder:
-
-```powershell
-$dir = (Get-Location).Path
-$me = "$env:USERDOMAIN\$env:USERNAME"
-Register-ScheduledTask -TaskName 'Sprint Dashboard' `
-  -Action (New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless `"$((Get-Command node).Source)`" `"$dir\keep-running.mjs`"" -WorkingDirectory $dir) `
-  -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $me), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)) `
-  -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable) `
-  -Principal (New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited)
-Start-ScheduledTask -TaskName 'Sprint Dashboard'
-```
+| Command | What it does |
+|---|---|
+| `npm run service:install` | Sets up the task and starts it, for example on a new machine or after moving the folder |
+| `npm run service:stop` | Stops it until the next 5-minute check or login |
+| `npm run service:start` | Starts it again |
+| `npm run service:remove` | Stops it and removes the task for good |
 
 ## Layout
 
