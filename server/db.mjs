@@ -1,4 +1,4 @@
-// The local SQLite database: tags and hidden members.
+// The local SQLite database: tags, hidden members and the Jira connection.
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { ROOT } from './config.mjs';
@@ -22,7 +22,16 @@ for (const column of ['name', 'jira_key']) {
 // Members you have hidden, separately in each project.
 db.exec('CREATE TABLE IF NOT EXISTS hidden (project TEXT NOT NULL, username TEXT NOT NULL, PRIMARY KEY (project, username))');
 
-export const hiddenIn = (project) => db.prepare('SELECT username FROM hidden WHERE project = ?').all(project).map((r) => r.username);
+// The Jira connection. The token is stored encrypted (see settings.mjs).
+db.exec('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
+
+export const readSetting = (name) => db.prepare('SELECT value FROM settings WHERE name = ?').get(name)?.value ?? '';
+
+export const writeSetting = (name, value) => db.prepare(
+  'INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value',
+).run(name, value);
+
+export const hiddenIn =(project) => db.prepare('SELECT username FROM hidden WHERE project = ?').all(project).map((r) => r.username);
 
 export function setHidden(project, username, hidden) {
   db.prepare(hidden

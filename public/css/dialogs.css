@@ -8,6 +8,14 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 .actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
 #person-error { margin-right: auto; color: var(--s0); }
 #suggest { width: min(900px, 94vw); }
+/* The connection screen stands in for the whole dashboard. */
+.setting-up #content, .setting-up #notice, .setting-up .filters, .setting-up #updated { display: none !important; }
+#setup { width: min(460px, 100%); margin: 8vh auto 0; }
+#setup label { display: block; margin-bottom: 14px; font-size: 14px; color: var(--ink-2); }
+#setup input { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+#setup .hint { font-size: 13px; }
+#setup-error { color: var(--alert); }
+#setup-error:empty { display: none; }
 #suggest label { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--ink); white-space: nowrap; }
 #suggest select { margin-left: 0; max-width: 240px; }
 #suggest td, #suggest th { text-align: left; padding: 8px; vertical-align: top; }

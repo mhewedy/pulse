@@ -7,6 +7,7 @@ import { issues, setIssues, setMembers, setTags, setHiddenIds, setSelection, set
 import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
 import { renderDetail } from './detail.js';
+import { initSetup } from './setup.js';
 
 onRender(() => {
   const statuses = [...countBy(issues, 'status').keys()]
@@ -140,7 +141,19 @@ $('close').onclick = () => { setSelection(null); render(); };
 setInterval(() => { if (!document.hidden) load(); }, 60_000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 loadTags();
-start();
+
+// Without a Jira connection there is nothing to load: ask for one first.
+async function boot() {
+  try {
+    const settings = await get('/api/settings');
+    initSetup(settings);
+    if (settings.configured) await start();
+  } catch (e) {
+    notice(e.message);
+    setTimeout(boot, 5000);
+  }
+}
+boot();
 
 // Reload when the dashboard's own files change. This only asks the local server, not Jira.
 let version = null;

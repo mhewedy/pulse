@@ -1,5 +1,6 @@
 // Requests that change something: an assignee or status in Jira, or the local database.
-import { jira, write, forgetIssues } from './jira.mjs';
+import { jira, write, whoIs, forgetIssues, forgetAll } from './jira.mjs';
+import { saveConnection } from './settings.mjs';
 import { movesFrom } from './loaders.mjs';
 import { ROLES, allPeople, savePerson, hiddenIn, setHidden } from './db.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
@@ -9,6 +10,43 @@ async function refused(res, reply) {
   const reason = [...(detail.errorMessages ?? []), ...Object.values(detail.errors ?? {})].join(' ');
   const fallback = reply.status === 429 ? 'Rate limit reached; try again in a minute.' : `Jira returned ${reply.status}.`;
   json(res, 502, { error: reason || fallback });
+}
+
+// The address as it will be stored, or null. Plain http is accepted only for this machine.
+function jiraAddress(typed) {
+  if (typeof typed !== 'string' || !typed.trim()) return null;
+  const text = typed.trim();
+  let url;
+  try {
+    url = new URL(text.includes('://') ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  const local = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && local)) return null;
+  if (url.username || url.password) return null;
+  return (url.origin + url.pathname).replace(/\/+$/, '');
+}
+
+// Saved only after Jira has accepted it. The token is asked for every time, even to change the address.
+export async function putSettings(req, res) {
+  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
+  const body = await readJson(req).catch(() => null);
+  const url = jiraAddress(body?.url);
+  const token = typeof body?.token === 'string' ? body.token.trim() : '';
+  if (!url) return json(res, 400, { error: 'Enter the address of your Jira, starting with https://' });
+  if (!token || /\s/.test(token)) return json(res, 400, { error: 'Paste your personal access token.' });
+
+  let user;
+  try {
+    user = await whoIs(url, token);
+  } catch (e) {
+    return json(res, 400, { error: e.message });
+  }
+  saveConnection(url, token, user);
+  forgetAll();
+  console.log('Jira connection saved');
+  json(res, 200, { user });
 }
 
 export async function moveIssue(req, res, key) {

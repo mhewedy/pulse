@@ -1,6 +1,6 @@
 // What the dashboard reads from Jira.
-import { JIRA } from './config.mjs';
 import { jira } from './jira.mjs';
+import { connection } from './settings.mjs';
 
 export async function loadProjects() {
   const projects = await jira('/rest/api/2/project');
@@ -57,7 +57,7 @@ export async function loadIssues(project, sprintId) {
   } while (all.length < page.total && page.issues.length);
   return all.map(({ key, fields: f }) => ({
     key,
-    url: `${JIRA}/browse/${key}`,
+    url: `${connection().url}/browse/${key}`,
     summary: f.summary,
     assignee: f.assignee?.displayName ?? 'Unassigned',
     assigneeId: f.assignee?.name ?? null,
@@ -81,7 +81,7 @@ export async function loadUser(username) {
     active: user.active,
     timeZone: user.timeZone ?? '',
     openIssues: open.total,
-    url: `${JIRA}/secure/ViewProfile.jspa?name=${encodeURIComponent(user.name)}`,
+    url: `${connection().url}/secure/ViewProfile.jspa?name=${encodeURIComponent(user.name)}`,
   };
 }
 

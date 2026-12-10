@@ -6,14 +6,16 @@ Needs Node 22.13 or newer. No packages to install.
 
 ## Run
 
-1. Copy `.env.example` to `.env` and put your Jira address and personal access token in it.
-2. From this folder, start the server:
+1. From this folder, start the server:
 
 ```powershell
 npm start
 ```
 
-3. Open http://localhost:8787.
+2. Open http://localhost:8787.
+3. On first run, enter your Jira address and a personal access token. They are checked with Jira before being saved. **Jira settings** at the top changes them later.
+
+The token is encrypted (AES-256-GCM) in `people.db`. The key is a file outside this folder, `%LOCALAPPDATA%\sprint-dashboard\key` (`~/.config/sprint-dashboard/key` elsewhere), so a copied database alone is useless. Anything running as you can still read both. To listen on another port, set the `PORT` environment variable.
 
 ## Always on (Windows, no admin needed)
 
@@ -33,8 +35,8 @@ Run these from this folder:
 | Where | What |
 |---|---|
 | `server.mjs` | Starts the server |
-| `server/` | `routes` picks the handler; `jira` and `loaders` read Jira; `writes` changes things; `db` is SQLite; `files` serves the page |
-| `public/js/` | `main` loads data; `overview`, `activity`, `matrix`, `detail` draw; `suggest`, `person` are the popups; `rules` holds the workflow |
+| `server/` | `routes` picks the handler; `jira` and `loaders` read Jira; `writes` changes things; `db` is SQLite; `settings` holds the Jira connection; `files` serves the page |
+| `public/js/` | `main` loads data; `overview`, `activity`, `matrix`, `detail` draw; `suggest`, `person` are the popups; `setup` is the connection screen; `rules` holds the workflow |
 | `public/css/` | Styles per area; `look.css` loads last and refines the others |
 
 ## Notes
@@ -54,4 +56,4 @@ Run these from this folder:
 - Sprint data is cached for 60 seconds because Jira limits requests to about 6 a minute.
 - No project is selected on first visit. The browser remembers your last project, and the last sprint you picked in each project.
 - Until you pick a sprint, it defaults to the one with "Current" in its name, otherwise the active one.
-- This folder is in OneDrive, so `.env` and `people.db` sync there too.
+- If this folder is synced, `people.db` goes with it. Each computer has its own key, so each asks for the token again and replaces the saved one.

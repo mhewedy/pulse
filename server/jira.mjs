@@ -1,10 +1,34 @@
 // Calls to Jira, and the cache that keeps them within its rate limit.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { JIRA, TOKEN } from './config.mjs';
+import { connection } from './settings.mjs';
+
+function connected() {
+  const found = connection();
+  if (!found) throw new Error('Jira is not set up yet.');
+  return found;
+}
+
+// Whose token this is. Throws a message fit for the setup screen when it does not work.
+export async function whoIs(url, token) {
+  const res = await fetch(`${url}/rest/api/2/myself`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(30_000),
+    redirect: 'error',
+  }).catch(() => {
+    throw new Error(`Could not reach ${url}.`);
+  });
+  if (res.status === 401 || res.status === 403) throw new Error('Jira rejected the token.');
+  if (res.status === 429) throw new Error('Jira rate limit reached. Try again in a minute.');
+  if (!res.ok) throw new Error(`Jira returned ${res.status}. Check the address.`);
+  const me = await res.json().catch(() => null);
+  if (!me?.name) throw new Error('That address did not answer like Jira.');
+  return me.displayName || me.name;
+}
 
 export async function jira(path, attempt = 1) {
-  const res = await fetch(JIRA + path, {
-    headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/json' },
+  const { url, token } = connected();
+  const res = await fetch(url + path, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     signal: AbortSignal.timeout(30_000),
     redirect: 'error',
   });
@@ -13,7 +37,7 @@ export async function jira(path, attempt = 1) {
     await sleep(Math.max(Number(res.headers.get('retry-after')) || 0, 10) * 1000);
     return jira(path, attempt + 1);
   }
-  if (res.status === 401) throw new Error('Jira rejected the token (401). Check JIRA_TOKEN in .env.');
+  if (res.status === 401) throw new Error('Jira rejected the token (401). Enter a new one in Jira settings.');
   if (res.status === 429) throw new Error('Jira rate limit reached. Retrying shortly.');
   throw new Error(`Jira returned ${res.status}.`);
 }
@@ -47,11 +71,17 @@ export function forgetIssues() {
   }
 }
 
+// Drops everything, for when the connection changes.
+export const forgetAll = () => cache.clear();
+
 // Every change to Jira goes through here. Returns Jira's reply.
-export const write = (method, path, body) => fetch(JIRA + path, {
-  method,
-  headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-  body: JSON.stringify(body),
-  signal: AbortSignal.timeout(30_000),
-  redirect: 'error',
-});
+export function write(method, path, body) {
+  const { url, token } = connected();
+  return fetch(url + path, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
+    redirect: 'error',
+  });
+}

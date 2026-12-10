@@ -4,7 +4,8 @@ import { cached } from './jira.mjs';
 import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity } from './loaders.mjs';
 import { allPeople, hiddenIn } from './db.mjs';
 import { json } from './http.mjs';
-import { assignIssue, moveIssue, putHidden, putPerson } from './writes.mjs';
+import { assignIssue, moveIssue, putHidden, putPerson, putSettings } from './writes.mjs';
+import { connectionStatus } from './settings.mjs';
 import { serveFile, version } from './files.mjs';
 
 export async function handle(req, res) {
@@ -13,7 +14,11 @@ export async function handle(req, res) {
 
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   try {
-    const change = pathname.match(/^\/api\/issue\/([A-Z][A-Z0-9_]*-\d+)\/(status|moves)$/);
+    if (pathname === '/api/settings') {
+      if (req.method === 'PUT') return await putSettings(req, res);
+      if (req.method === 'GET') return json(res, 200, connectionStatus());
+    }
+    const change =pathname.match(/^\/api\/issue\/([A-Z][A-Z0-9_]*-\d+)\/(status|moves)$/);
     if (req.method === 'PUT' && change?.[2] === 'status') return await moveIssue(req, res, change[1]);
     if (req.method === 'GET' && change?.[2] === 'moves') {
       // Issues of one type in one status share a workflow, so one answer serves them all.
