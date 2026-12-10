@@ -1,10 +1,35 @@
 /* Needs attention, and Back with development: both are short lists of issues. */
-.attention { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
-/* Narrower windows: the stages take their own row, then everything stacks. */
-@media (max-width: 1200px) { .attention { grid-template-columns: repeat(2, minmax(0, 1fr)); } #stages { grid-column: 1 / -1; } }
+.attention { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.attention .card { margin: 0; }
+/* Narrower windows: two by two, then everything stacks. */
+@media (max-width: 1400px) { .attention { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.attention .head { flex-wrap: wrap; }
 @media (max-width: 900px) { .attention { grid-template-columns: minmax(0, 1fr); } }
 #back li { grid-template-columns: 92px minmax(0, 1fr); }
-.stage { display: grid; grid-template-columns: 90px minmax(0, 1fr) 30px 76px; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; }
+/* The chart takes whatever height the card is given. */
+#trend { display: flex; flex-direction: column; }
+#trend[hidden] { display: none; }
+.answer strong { font-weight: 600; color: var(--ink); }
+.answer .up { color: var(--s0); }
+.answer .down { color: var(--s4); }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; margin: 8px 0 12px; }
+.keys i { display: inline-block; width: 14px; margin-right: 6px; vertical-align: middle; }
+.plot { display: grid; grid-template-columns: 28px minmax(0, 1fr) 64px; flex: 1; grid-template-rows: minmax(150px, 1fr) 18px; column-gap: 8px; row-gap: 8px; font-size: 12px; }
+.axis, .area, .ends, .dates { position: relative; }
+.axis span { position: absolute; right: 0; transform: translateY(-50%); }
+/* Out of the flow, or the drawing's own square shape would set the card's height. */
+.area svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.area .grid { stroke: var(--line); }
+.area line, .area polyline { fill: none; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.area polyline { stroke-width: 2.5; stroke-linejoin: round; }
+.area i { position: absolute; top: 0; bottom: 0; }
+.area i:hover { background: var(--line); opacity: .4; }
+.ends span { position: absolute; left: 0; transform: translateY(-50%); white-space: nowrap; }
+.dates { grid-column: 2; }
+.dates span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.dates span:first-child { transform: none; }
+.dates span:last-child { transform: translateX(-100%); }
+.stage { display: grid; grid-template-columns: 86px minmax(0, 1fr) 26px 64px; gap: 6px; align-items: center; padding: 6px 0; font-size: 14px; }
 .stage > :last-child { text-align: right; white-space: nowrap; }
 .stage.muted { font-size: 12px; }
 .stage i { display: block; height: 12px; min-width: 4px; border-radius: 4px; }

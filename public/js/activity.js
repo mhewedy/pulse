@@ -3,6 +3,7 @@
 import { $, el, dot } from './dom.js';
 import { STUCK_AFTER, TIMED, stageOf, phaseOf, workDaysSince, workTime, bounces } from './rules.js';
 import { issues, activity, tags, render } from './state.js';
+import { renderTrend } from './trend.js';
 
 const SHOWN = 5;
 const expanded = new Set(); // cards showing their whole list
@@ -66,7 +67,7 @@ function renderStages() {
   const longest = Math.max(...stages.map((s) => s.average)) || 1;
   $('stages').replaceChildren(
     el('h2', {}, 'Time in each stage'),
-    el('div', { className: 'stage muted' }, el('span', {}), el('span', {}, 'Average work days'), el('span', {}), el('span', {}, 'Now · wait')),
+    el('div', { className: 'stage muted' }, el('span', {}), el('span', {}, 'Avg. days'), el('span', {}), el('span', {}, 'Now · wait')),
     ...stages.map((s) => el('div', { className: 'stage' },
       el('span', {}, s.name),
       el('span', {}, el('i', { style: `width:${(s.average / longest) * 100}%;background:${s.tone}` })),
@@ -81,6 +82,7 @@ function renderStages() {
 export function renderActivity() {
   $('activity').hidden = !activity;
   if (!activity) return;
+  renderTrend();
   renderStages();
   const history = new Map(activity.map((a) => [a.key, a]));
 
