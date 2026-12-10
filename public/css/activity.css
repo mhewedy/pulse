@@ -5,12 +5,15 @@
 @media (max-width: 1400px) { .attention { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .attention .head { flex-wrap: wrap; }
 @media (max-width: 900px) { .attention { grid-template-columns: minmax(0, 1fr); } }
+/* The board's red is too dim to read as text on a dark card. */
+:root { --alert: var(--s0); }
+@media (prefers-color-scheme: dark) { :root { --alert: #ff6b6b; } }
 #back li { grid-template-columns: 92px minmax(0, 1fr); }
 /* The chart takes whatever height the card is given. */
 #trend { display: flex; flex-direction: column; }
 #trend[hidden] { display: none; }
 .answer strong { font-weight: 600; color: var(--ink); }
-.answer .up { color: var(--s0); }
+.answer .up { color: var(--alert); }
 .answer .down { color: var(--s4); }
 .keys { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; margin: 8px 0 12px; }
 .keys i { display: inline-block; width: 14px; margin-right: 6px; vertical-align: middle; }
@@ -44,5 +47,5 @@
 .age { text-align: center; line-height: 1.1; }
 .age b { display: block; font-size: 19px; font-weight: 600; }
 .age small { font-size: 11px; color: var(--ink-2); }
-.age.old b { color: var(--s0); }
+.age.old b { color: var(--alert); }
 .more { margin-top: 4px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer; }
