@@ -1,7 +1,7 @@
 // Which request does what.
 import { HOSTS } from './config.mjs';
 import { cached } from './jira.mjs';
-import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves } from './loaders.mjs';
+import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity } from './loaders.mjs';
 import { allPeople, hiddenIn } from './db.mjs';
 import { json } from './http.mjs';
 import { assignIssue, moveIssue, putHidden, putPerson } from './writes.mjs';
@@ -47,6 +47,11 @@ export async function handle(req, res) {
     const team = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/members$/);
     if (team) {
       return json(res, 200, await cached(`${team[1]} members`, 3_600_000, () => loadMembers(team[1])));
+    }
+    const activity = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/sprint\/(\d{1,10})\/activity$/);
+    if (activity) {
+      const [, project, sprint] = activity;
+      return json(res, 200, await cached(`${project} sprint ${sprint} activity`, 300_000, () => loadActivity(project, sprint)));
     }
     const match = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/(?:sprints|sprint\/(\d{1,10}))$/);
     if (match) {

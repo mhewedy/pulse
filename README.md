@@ -34,7 +34,7 @@ Run these from this folder:
 |---|---|
 | `server.mjs` | Starts the server |
 | `server/` | `routes` picks the handler; `jira` and `loaders` read Jira; `writes` changes things; `db` is SQLite; `files` serves the page |
-| `public/js/` | `main` loads data; `overview`, `matrix`, `detail` draw; `suggest`, `person` are the popups; `rules` holds the workflow |
+| `public/js/` | `main` loads data; `overview`, `activity`, `matrix`, `detail` draw; `suggest`, `person` are the popups; `rules` holds the workflow |
 | `public/css/` | Styles per area; `look.css` loads last and refines the others |
 
 ## Notes
@@ -47,6 +47,8 @@ Run these from this folder:
 - Click a ⚠ to fix an issue by **Reassign** or **Move status**. Reassign suggests the last person with the right role to hold it, else whoever opened it, else who has the least. Move status is preselected when the holder got the issue after its status last changed, or when its sub-tasks are done, and lists only the moves Jira allows. A move that needs more details opens in Jira instead. Nothing changes until you press the button, which acts in Jira under your name.
 - The open page reloads itself when you edit it. With `--watch`, edits to the server restart it too.
 - One bar each for stories and tasks and for bugs shows Dev (Open to Code Review), waiting on QA (Deployment, Testing) and Done (Awaiting Release, Done). Click a part to list its issues.
+- **Needs attention** lists unfinished issues that have kept their status for more than 5 working days. The week is Sunday to Thursday; change `WEEKEND` and `STUCK_AFTER` in `public/js/rules.js`. Change history is cached for 5 minutes.
+- **Back with development** lists unfinished issues that came back from QA and are now in a Dev status or assigned to a developer. **status** counts moves from a QA status back to a Dev status; **team** counts hand-backs from a QA person to a developer who, or whose team mate, had passed it on before. Team counts need your DEV and QA tags.
 - Sprint data is cached for 60 seconds because Jira limits requests to about 6 a minute.
 - No project is selected on first visit. The browser remembers your last project, and the last sprint you picked in each project.
 - Until you pick a sprint, it defaults to the one with "Current" in its name, otherwise the active one.

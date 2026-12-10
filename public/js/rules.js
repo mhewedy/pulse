@@ -29,6 +29,40 @@ export const stageOf = (issue) => {
 // Dev: Open to Code Review. QA: Deployment and Testing. Done: Awaiting Release and Done.
 export const phaseOf = (issue) => (stageOf(issue) <= 2 ? 'dev' : stageOf(issue) === 3 ? 'qa' : 'done');
 
+// How often an issue came back from QA to Dev: by status, and by the team of whoever had it.
+export function bounces({ moves, handoffs }) {
+  const status = moves.filter(([from, to]) => phaseOf({ status: from }) !== 'dev' && phaseOf({ status: to }) === 'dev').length;
+  let team = 0;
+  let last = '';
+  let hadDev = false;
+  for (const id of handoffs.flat()) {
+    const role = tags[id]?.role;
+    if (role !== 'DEV' && role !== 'QA') continue;
+    // QA passing a new issue to a developer is not "back": a developer must have had it before.
+    if (role === 'DEV') {
+      if (last === 'QA' && hadDev) team++;
+      hadDev = true;
+    }
+    last = role;
+  }
+  return { status, team };
+}
+
+// The working week is Sunday to Thursday (0 is Sunday).
+export const WEEKEND = [5, 6];
+// Unfinished work that has kept its status for more working days than this needs attention.
+export const STUCK_AFTER = 5;
+
+// Whole working days that have passed since a moment.
+export function workDaysSince(time) {
+  let days = 0;
+  for (const day = new Date(time); ;) {
+    day.setDate(day.getDate() + 1);
+    if (day > Date.now()) return days;
+    if (!WEEKEND.includes(day.getDay())) days++;
+  }
+}
+
 // Still with Dev although every sub-task under it is done.
 export const behindSubtasks = (issue) => phaseOf(issue) === 'dev' && issue.subtasks?.length > 0
   && issue.subtasks.every((s) => phaseOf(s) === 'done');

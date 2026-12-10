@@ -120,3 +120,37 @@ export async function loadMoves(key) {
   const { transitions } = await jira(`/rest/api/2/issue/${key}/transitions?expand=transitions.fields`);
   return movesFrom(transitions);
 }
+
+// For each issue in the sprint: since when it has had its status, the status moves it made,
+// and who it passed between (oldest first).
+export async function loadActivity(project, sprintId) {
+  const jql = encodeURIComponent(`sprint = ${sprintId} AND project = "${project}"`);
+  const all = [];
+  let page;
+  do {
+    page = await jira(`/rest/api/2/search?jql=${jql}&startAt=${all.length}&maxResults=100&expand=changelog&fields=status,created,assignee,reporter`);
+    all.push(...page.issues);
+  } while (all.length < page.total && page.issues.length);
+
+  // A change names people by key or display name; tags go by username, so translate where we can.
+  const usernames = new Map();
+  for (const { fields, changelog } of all) {
+    for (const user of [fields.assignee, fields.reporter, ...(changelog?.histories ?? []).map((h) => h.author)]) {
+      if (user) usernames.set(user.key, user.name).set(user.displayName, user.name);
+    }
+  }
+  const username = (key, name) => usernames.get(key) ?? usernames.get(name) ?? key ?? '';
+
+  return all.map(({ key, fields, changelog }) => {
+    const changes = (changelog?.histories ?? []).flatMap((h) => h.items.map((item) => ({ ...item, at: h.created })));
+    const moves = changes.filter((c) => c.field === 'status');
+    return {
+      key,
+      status: fields.status.name,
+      since: Date.parse(moves.at(-1)?.at ?? fields.created),
+      moves: moves.map((c) => [c.fromString, c.toString]),
+      handoffs: changes.filter((c) => c.field === 'assignee')
+        .map((c) => [username(c.from, c.fromString), username(c.to, c.toString)]),
+    };
+  });
+}

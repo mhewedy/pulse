@@ -59,18 +59,28 @@ function renderProgress() {
   }));
 }
 
-// The sprint at a glance: a ring for done, with what is left beside it.
+// A ring showing how much of the sprint a team has completed.
+function ringFor(team, n, tone, meaning) {
+  const share = issues.length ? Math.round((n / issues.length) * 100) : 0;
+  const label = `${team}: ${n} of ${issues.length} ${meaning}`;
+  const ring = el('div', { className: 'ring' });
+  ring.innerHTML = `<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle class="arc" cx="18" cy="18" r="15.9" stroke-dasharray="${share} 100"/></svg>`;
+  ring.append(el('div', {}, el('b', {}, `${share}%`)));
+  return el('div', { className: 'team', title: label, role: 'img', ariaLabel: `${label} (${share}%)`, style: `--tone:${tone}` },
+    ring, el('span', {}, team));
+}
+
+// The sprint at a glance: what Dev and QA have each completed, with what is left beside them.
 function renderSummary() {
   const count = (phase) => issues.filter((i) => phaseOf(i) === phase).length;
   const done = count('done');
-  const share = issues.length ? Math.round((done / issues.length) * 100) : 0;
-  const ring = el('div', { className: 'ring' });
-  ring.innerHTML = `<svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9"/><circle class="arc" cx="18" cy="18" r="15.9" stroke-dasharray="${share} 100"/></svg>`;
-  ring.append(el('div', {}, el('b', {}, `${share}%`), el('span', {}, 'done')));
   const fact = (n, label, tone) => el('div', { className: 'fact', style: `--tone:${tone}` }, el('b', {}, String(n)), el('span', {}, label));
   $('summary').hidden = !issues.length;
-  $('summary').replaceChildren(ring, el('div', {},
-    fact(done, `of ${issues.length} done`, 'var(--s4)'),
-    fact(count('qa'), 'with QA', 'var(--s3)'),
-    fact(count('dev'), 'with Dev', 'var(--s1)')));
+  $('summary').replaceChildren(
+    ringFor('Dev', count('qa') + done, 'var(--s1)', 'handed to QA'),
+    ringFor('QA', done, 'var(--s4)', 'passed'),
+    el('div', {},
+      fact(done, `of ${issues.length} done`, 'var(--s4)'),
+      fact(count('qa'), 'with QA', 'var(--s3)'),
+      fact(count('dev'), 'with Dev', 'var(--s1)')));
 }

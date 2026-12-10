@@ -2,7 +2,8 @@
 import { $, el, countBy, notice } from './dom.js';
 import { get } from './api.js';
 import { ORDER } from './rules.js';
-import { issues, setIssues, setMembers, setTags, setHiddenIds, setSelection, onRender, render } from './state.js';
+import { renderActivity } from './activity.js';
+import { issues, setIssues, setMembers, setTags, setHiddenIds, setSelection, setActivity, onRender, render } from './state.js';
 import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
 import { renderDetail } from './detail.js';
@@ -11,6 +12,7 @@ onRender(() => {
   const statuses = [...countBy(issues, 'status').keys()]
     .sort((a, b) => (ORDER.indexOf(a) + 1 || 7.5) - (ORDER.indexOf(b) + 1 || 7.5));
   renderOverview();
+  renderActivity();
   renderMatrix(statuses);
   renderDetail();
 });
@@ -33,6 +35,7 @@ const recall = (key) => { try { return localStorage.getItem(`dashboard.${key}`);
 function clearView(message) {
   latest++; // drops any answer still on its way for the previous choice
   setIssues([]);
+  setActivity(null);
   setSelection(null);
   notice(null);
   $('content').hidden = true;
@@ -54,6 +57,12 @@ async function load() {
     $('updated').textContent = `Data from ${new Date(fetchedAt).toLocaleTimeString('en-GB')} · refreshes every minute`;
     notice(error && `Showing older data. ${error}`);
     render();
+    // Change history comes separately, so it never holds up the rest of the page.
+    get(`/api/project/${project}/sprint/${id}/activity`).then((answer) => {
+      if (request !== latest) return;
+      setActivity(answer.data);
+      render();
+    }).catch((e) => { if (request === latest) notice(`Change history unavailable. ${e.message}`); });
   } catch (e) {
     if (request === latest) notice(e.message);
   }

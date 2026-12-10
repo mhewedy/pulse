@@ -1,0 +1,17 @@
+/* Needs attention, and Back with development: both are short lists of issues. */
+.attention { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; margin-top: 16px; }
+@media (max-width: 900px) { .attention { grid-template-columns: minmax(0, 1fr); } }
+#back li { grid-template-columns: 92px minmax(0, 1fr); }
+.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.counts b.none { color: var(--ink-2); font-weight: 400; }
+.attention .head span { font-size: 13px; }
+.attention ul { margin: 0; padding: 0; list-style: none; }
+.attention li { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.35; }
+.attention .line { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.attention .line a { white-space: nowrap; }
+.attention .sub { font-size: 12px; color: var(--ink-2); }
+.age { text-align: center; line-height: 1.1; }
+.age b { display: block; font-size: 19px; font-weight: 600; }
+.age small { font-size: 11px; color: var(--ink-2); }
+.age.old b { color: var(--s0); }
+.more { margin-top: 4px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer; }

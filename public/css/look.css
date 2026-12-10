@@ -8,17 +8,17 @@ h1 { font-size: 18px; color: var(--ink); }
 h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 .card { border-color: transparent; border-radius: 16px; box-shadow: var(--shadow); }
 @media (prefers-color-scheme: dark) { .card { border-color: var(--line); } }
-.top { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 2.4fr) minmax(260px, 1fr); gap: 16px; }
+.top { display: grid; grid-template-columns: minmax(380px, 1.3fr) minmax(0, 2.2fr) minmax(240px, 1fr); gap: 16px; }
 @media (max-width: 1200px) { .top { grid-template-columns: 1fr; } }
 .hero { display: flex; align-items: center; }
-#summary { display: flex; gap: 24px; align-items: center; margin: 0; }
-.ring { position: relative; width: 132px; height: 132px; }
+#summary { display: flex; gap: 16px; align-items: center; margin: 0; }
+.team { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.ring { position: relative; width: 100px; height: 100px; }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke: var(--line); stroke-width: 3.2; }
-.ring .arc { stroke: var(--s4); stroke-linecap: round; }
+.ring .arc { stroke: var(--tone); stroke-linecap: round; }
 .ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
-.ring b { font-size: 30px; font-weight: 600; }
-.ring span { font-size: 13px; }
+.ring b { font-size: 23px; font-weight: 600; }
 .fact { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
 .fact::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--tone); }
 .fact b { min-width: 30px; font-size: 20px; font-weight: 600; color: var(--ink); }
@@ -47,7 +47,7 @@ td.name button:hover bdi:first-child { color: var(--accent); text-decoration: un
 .role { margin-left: 0; }
 td button { border-radius: 10px; font-size: 15px; }
 .fact span { white-space: nowrap; }
-@media (max-width: 1500px) { main { padding-top: 0; } main > header { margin: 0 -20px 16px; padding: 12px 20px; } }
+@media (max-width: 1500px) { main { padding-top: 0; } main > header { margin: 0 -20px 16px; padding: 12px 20px; } .ring { width: 86px; height: 86px; } .ring b { font-size: 20px; } #summary { gap: 12px; } }
 /* The name fills its column, with role over Hide at the right edge and the bar under the name. */
 #matrix td.name { white-space: normal; }
 #matrix .member { display: block; }
