@@ -75,13 +75,17 @@ export function forgetIssues() {
 export const forgetAll = () => cache.clear();
 
 // Every change to Jira goes through here. Returns Jira's reply.
-export function write(method, path, body) {
+// A rate-limited request was not carried out, so it is safe to wait and send it again.
+export async function write(method, path, body, attempt = 1) {
   const { url, token } = connected();
-  return fetch(url + path, {
+  const res = await fetch(url + path, {
     method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(30_000),
     redirect: 'error',
   });
+  if (res.status !== 429 || attempt > 6) return res;
+  await sleep(Math.max(Number(res.headers.get('retry-after')) || 0, 10) * 1000);
+  return write(method, path, body, attempt + 1);
 }

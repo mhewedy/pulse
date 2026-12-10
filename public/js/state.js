@@ -15,7 +15,7 @@ export const setTags = (value) => { tags = value; };
 export const setHiddenIds = (value) => { hiddenIds = value; };
 export const setActivity = (value) => { activity = value; };
 export const setFeatures = (value) => { features = value; };
-export const setSelection =(value) => { selection = value; };
+export const setSelection = (value) => { selection = value; };
 
 // main.js supplies the drawing, so views can ask for it without importing each other.
 let draw = () => {};

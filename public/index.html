@@ -72,7 +72,7 @@
     <section class="card">
       <div class="head">
         <h2>Assignee × status</h2>
-        <span class="muted hint">Click a number to see the issues, or a name to tag the person ·
+        <span class="muted hint">Click a number to see the issues, or a name to tag the person; drag a number to move or reassign ·
           bar:<i class="key" style="--tone:var(--s1)"></i>Dev<i class="key" style="--tone:var(--s3)"></i>QA<i class="key" style="--tone:var(--s4)"></i>Done</span>
         <div id="hidden-people" hidden></div>
       </div>
@@ -93,6 +93,17 @@
   <p class="muted" id="suggest-status" role="status"></p>
   <div class="scroll"><table id="suggest-list"></table></div>
   <div class="actions" style="margin-top:12px"><button type="button" class="plain" id="suggest-close">Close</button></div>
+</dialog>
+
+<dialog id="drop" aria-labelledby="drop-title">
+  <h2 id="drop-title"></h2>
+  <p id="drop-change"></p>
+  <p class="muted" id="drop-status" role="status"></p>
+  <div class="scroll"><table id="drop-list"></table></div>
+  <div class="actions">
+    <button type="button" class="plain" id="drop-close">Cancel</button>
+    <button type="button" class="plain" id="drop-go"></button>
+  </div>
 </dialog>
 
 <dialog id="features-edit" aria-labelledby="features-title">

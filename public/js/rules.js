@@ -1,19 +1,19 @@
 // The workflow: status order, stages, phases and who should hold what.
 import { tags } from './state.js';
 
-export const ORDER = ['Open', 'In Progress', 'Development', 'Code Review', 'Testing', 'Deployment', 'Awaiting Release', 'Done'];
+export const ORDER = ['Open', 'In Progress', 'Development', 'Code Review', 'Deployment', 'Testing', 'Awaiting Release', 'Done'];
 export const STAGES = [
   { name: 'Open', statuses: ['Open'] },
   { name: 'Development', statuses: ['In Progress', 'Development'] },
   { name: 'Code review', statuses: ['Code Review'] },
-  { name: 'Testing & deployment', statuses: ['Testing', 'Deployment'] },
+  { name: 'Deployment & testing', statuses: ['Deployment', 'Testing'] },
   { name: 'Awaiting release', statuses: ['Awaiting Release'] },
   { name: 'Done', statuses: ['Done'] },
 ];
 
 // Statuses in which someone with this role should not be holding an issue.
 export const FORBIDDEN = {
-  DEV: ['Testing', 'Deployment', 'Awaiting Release', 'Done'],
+  DEV: ['Deployment', 'Testing', 'Awaiting Release', 'Done'],
   QA: ['Open', 'In Progress', 'Development', 'Code Review'],
 };
 

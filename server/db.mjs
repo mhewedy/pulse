@@ -31,7 +31,7 @@ export const writeSetting = (name, value) => db.prepare(
   'INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value',
 ).run(name, value);
 
-export const hiddenIn =(project) => db.prepare('SELECT username FROM hidden WHERE project = ?').all(project).map((r) => r.username);
+export const hiddenIn = (project) => db.prepare('SELECT username FROM hidden WHERE project = ?').all(project).map((r) => r.username);
 
 export function setHidden(project, username, hidden) {
   db.prepare(hidden

@@ -1,15 +1,12 @@
 // Cards built from change history: time in each stage, work that has stopped moving,
 // and work that came back from QA.
-import { $, el, dot } from './dom.js';
+import { $, el, dot, shortName } from './dom.js';
 import { STUCK_AFTER, TIMED, stageOf, phaseOf, workDaysSince, workTime, bounces } from './rules.js';
 import { issues, activity, tags, render } from './state.js';
 import { renderTrend } from './trend.js';
 
 const SHOWN = 5;
 const expanded = new Set(); // cards showing their whole list
-
-// Jira names carry the Arabic form after the English one; one is enough here.
-const shortName = (name) => name.split(/\s*[\u0600-\u06FF]/)[0].trim() || name;
 
 function row(issue, lead, detail) {
   return el('li', {},

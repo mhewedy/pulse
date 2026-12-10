@@ -5,6 +5,7 @@ import { stageOf, phaseOf, breaksRule, flagged } from './rules.js';
 import { issues, members, tags, hiddenIds, selection, setHiddenIds, select, render } from './state.js';
 import { openPerson } from './person.js';
 import { openSuggestion } from './suggest.js';
+import { draggable, droppable } from './drag.js';
 
 let showHidden = false;
 
@@ -83,6 +84,16 @@ export function renderMatrix(statuses) {
     return bad.some(breaksRule) ? 'not expected for this role' : 'all sub-tasks are done';
   };
 
+  // A person's status cell: its number can be dragged away, and others can be dropped on it.
+  const spot = (who, status) => {
+    const here = { who, id: idOf.get(who) ?? null, status };
+    const n = counts.get(`${who}|${status}`);
+    const td = cell(n, who, [status], `${who} · ${status}`, true);
+    droppable(td, here);
+    if (n) draggable(td.querySelector('button'), here);
+    return td;
+  };
+
   const cell = (n, who, list, label, heat) => {
     if (!n) return el('td', { className: 'muted' }, '–');
     const on = selection && selection.label === label ? 'on' : '';
@@ -107,7 +118,7 @@ export function renderMatrix(statuses) {
     groupedHead(statuses, toneOf),
     el('tbody', {}, ...people.filter(([who]) => !isHidden(who)).map(([who, total]) => el('tr', {},
       nameCell(who),
-      ...statuses.map((s) => cell(counts.get(`${who}|${s}`), who, [s], `${who} · ${s}`, true)),
+      ...statuses.map((s) => spot(who, s)),
       cell(total, who, null, `${who} · all statuses`)))),
     el('tfoot', {}, el('tr', {},
       el('td', { className: 'name' }, 'Total'),
