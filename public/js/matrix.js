@@ -12,7 +12,7 @@ let showHidden = false;
 function groupedHead(statuses, toneOf) {
   const groups = [];
   for (const status of statuses) {
-    const phase = phaseOf(issues.find((i) => i.status === status));
+    const phase = phaseOf(issues.find((i) => i.status === status) ?? { status });
     if (groups.at(-1)?.phase === phase) groups.at(-1).size++;
     else groups.push({ phase, size: 1 });
   }
@@ -35,7 +35,7 @@ export function renderMatrix(statuses) {
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   const max = Math.max(1, ...counts.values());
-  const toneOf = new Map(issues.map((i) => [i.status, `var(--s${stageOf(i)})`]));
+  const toneOf = new Map([...statuses.map((status) => ({ status })), ...issues].map((i) => [i.status, `var(--s${stageOf(i)})`]));
   const idOf = new Map([...idle.map((m) => [m.name, m.id]), ...issues.map((i) => [i.assignee, i.assigneeId])]);
 
   const isHidden = (who) => hiddenIds.has(idOf.get(who));

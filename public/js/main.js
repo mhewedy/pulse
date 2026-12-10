@@ -11,7 +11,8 @@ import { renderDetail } from './detail.js';
 import { initSetup } from './setup.js';
 
 onRender(() => {
-  const statuses = [...countBy(issues, 'status').keys()]
+  // Every status of the workflow has a column, empty or not, plus any other the sprint holds.
+  const statuses = [...new Set([...ORDER, ...countBy(issues, 'status').keys()])]
     .sort((a, b) => (ORDER.indexOf(a) + 1 || 7.5) - (ORDER.indexOf(b) + 1 || 7.5));
   renderOverview();
   renderFeatures();
