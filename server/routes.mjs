@@ -1,0 +1,62 @@
+// Which request does what.
+import { HOSTS } from './config.mjs';
+import { cached } from './jira.mjs';
+import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves } from './loaders.mjs';
+import { allPeople, hiddenIn } from './db.mjs';
+import { json } from './http.mjs';
+import { assignIssue, moveIssue, putHidden, putPerson } from './writes.mjs';
+import { serveFile, version } from './files.mjs';
+
+export async function handle(req, res) {
+  // Rejecting other Host names stops a web page from reaching this server through DNS rebinding.
+  if (!HOSTS.has(req.headers.host)) return json(res, 403, { error: 'Forbidden' });
+
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+  try {
+    const change = pathname.match(/^\/api\/issue\/([A-Z][A-Z0-9_]*-\d+)\/(status|moves)$/);
+    if (req.method === 'PUT' && change?.[2] === 'status') return await moveIssue(req, res, change[1]);
+    if (req.method === 'GET' && change?.[2] === 'moves') {
+      // Issues of one type in one status share a workflow, so one answer serves them all.
+      const shared = `moves ${change[1].split('-')[0]} ${searchParams.get('type')} ${searchParams.get('status')}`;
+      return json(res, 200, await cached(shared, 600_000, () => loadMoves(change[1])));
+    }
+    const person = pathname.match(/^\/api\/(people|user)\/([^/]{1,200})$/);
+    const username = person && decodeURIComponent(person[2]);
+    if (req.method === 'PUT' && person?.[1] === 'people') return await putPerson(req, res, username);
+    const assignee = pathname.match(/^\/api\/issue\/([A-Z][A-Z0-9_]*-\d+)\/assignee$/);
+    if (req.method === 'PUT' && assignee) return await assignIssue(req, res, assignee[1]);
+    const hide = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/hidden(?:\/([^/]{1,200}))?$/);
+    if (req.method === 'PUT' && hide?.[2]) return await putHidden(req, res, hide[1], decodeURIComponent(hide[2]));
+    if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
+
+    const history = pathname.match(/^\/api\/history\/([A-Z][A-Z0-9_]*-\d+(?:,[A-Z][A-Z0-9_]*-\d+){0,99})$/);
+    if (history) {
+      return json(res, 200, await cached(`history ${history[1]}`, 300_000, () => loadHistory(history[1].split(','))));
+    }
+    if (pathname === '/api/people') return json(res, 200, { data: allPeople() });
+    if (hide && !hide[2]) return json(res, 200, { data: hiddenIn(hide[1]) });
+    if (person?.[1] === 'user') {
+      return json(res, 200, await cached(`user ${username}`, 3_600_000, () => loadUser(username)));
+    }
+    if (pathname === '/api/version') {
+      return json(res, 200, { version: await version() });
+    }
+    if (pathname === '/api/projects') {
+      return json(res, 200, await cached('projects', 3_600_000, loadProjects));
+    }
+    const team = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/members$/);
+    if (team) {
+      return json(res, 200, await cached(`${team[1]} members`, 3_600_000, () => loadMembers(team[1])));
+    }
+    const match = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/(?:sprints|sprint\/(\d{1,10}))$/);
+    if (match) {
+      const [, project, sprint] = match;
+      return json(res, 200, sprint
+        ? await cached(`${project} sprint ${sprint}`, 60_000, () => loadIssues(project, sprint))
+        : await cached(`${project} sprints`, 600_000, () => loadSprints(project)));
+    }
+    await serveFile(res, pathname);
+  } catch (e) {
+    json(res, 502, { error: e.message });
+  }
+}

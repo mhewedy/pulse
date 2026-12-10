@@ -1,0 +1,145 @@
+// Starts the page: draws it, loads data and keeps it fresh.
+import { $, el, countBy, notice } from './dom.js';
+import { get } from './api.js';
+import { ORDER } from './rules.js';
+import { issues, setIssues, setMembers, setTags, setHiddenIds, setSelection, onRender, render } from './state.js';
+import { renderOverview } from './overview.js';
+import { renderMatrix } from './matrix.js';
+import { renderDetail } from './detail.js';
+
+onRender(() => {
+  const statuses = [...countBy(issues, 'status').keys()]
+    .sort((a, b) => (ORDER.indexOf(a) + 1 || 7.5) - (ORDER.indexOf(b) + 1 || 7.5));
+  renderOverview();
+  renderMatrix(statuses);
+  renderDetail();
+});
+
+let latest = 0;
+
+async function loadTags() {
+  try {
+    setTags((await get('/api/people')).data);
+    if (issues.length) render();
+  } catch (e) {
+    notice(e.message);
+  }
+}
+
+// Browser storage can be blocked; the dashboard still works without remembering.
+const remember = (key, value) => { try { localStorage.setItem(`dashboard.${key}`, value); } catch {} };
+const recall = (key) => { try { return localStorage.getItem(`dashboard.${key}`); } catch { return null; } };
+
+function clearView(message) {
+  latest++; // drops any answer still on its way for the previous choice
+  setIssues([]);
+  setSelection(null);
+  notice(null);
+  $('content').hidden = true;
+  $('summary').hidden = true;
+  $('updated').textContent = message;
+}
+
+async function load() {
+  const project = $('project').value;
+  const id = $('sprint').value;
+  if (!project) return;
+  if (!id) return loadSprints();
+  const request = ++latest;
+  try {
+    const { data, fetchedAt, error } = await get(`/api/project/${project}/sprint/${id}`);
+    if (request !== latest) return; // the user switched while this was loading
+    setIssues(data);
+    $('content').hidden = false;
+    $('updated').textContent = `Data from ${new Date(fetchedAt).toLocaleTimeString('en-GB')} · refreshes every minute`;
+    notice(error && `Showing older data. ${error}`);
+    render();
+  } catch (e) {
+    if (request === latest) notice(e.message);
+  }
+}
+
+async function loadSprints() {
+  const project = $('project').value;
+  clearView('Loading sprints…');
+  setMembers([]);
+  setHiddenIds(new Set());
+  get(`/api/project/${project}/hidden`).then(({ data }) => {
+    if (project !== $('project').value) return;
+    setHiddenIds(new Set(data));
+    if (issues.length) render();
+  }).catch((e) => notice(`Hidden list unavailable. ${e.message}`));
+  get(`/api/project/${project}/members`).then(({ data }) => {
+    if (project !== $('project').value) return;
+    setMembers(data);
+    if (issues.length) render();
+  }).catch((e) => notice(`Team list unavailable. ${e.message}`));
+  $('sprint').replaceChildren();
+  $('sprint').disabled = true;
+  const request = latest;
+  try {
+    const { data } = await get(`/api/project/${project}/sprints`);
+    if (request !== latest) return;
+    if (!data.length) {
+      $('updated').textContent = 'This project has no sprints.';
+      return;
+    }
+    const saved = recall(`sprint.${project}`);
+    const chosen = data.find((s) => String(s.id) === saved)
+      ?? data.find((s) => /current/i.test(s.name) && s.state !== 'closed')
+      ?? data.find((s) => s.state === 'active')
+      ?? data.at(-1);
+    $('sprint').replaceChildren(...data.map((s) =>
+      el('option', { value: s.id, selected: s === chosen }, s.state === 'future' ? s.name : `${s.name} (${s.state})`)));
+    $('sprint').disabled = false;
+    await load();
+  } catch (e) {
+    if (request === latest) notice(e.message);
+  }
+}
+
+async function start() {
+  try {
+    const { data } = await get('/api/projects');
+    const saved = recall('project');
+    $('project').replaceChildren(
+      el('option', { value: '' }, 'Select a project…'),
+      ...data.map((p) => el('option', { value: p.key, selected: p.key === saved }, `${p.name} (${p.key})`)));
+    $('project').disabled = false;
+    notice(null);
+    if ($('project').value) await loadSprints();
+    else $('updated').textContent = 'Select a project to begin.';
+  } catch (e) {
+    notice(e.message);
+    setTimeout(start, 30_000);
+  }
+}
+
+$('project').onchange = () => {
+  remember('project', $('project').value);
+  if ($('project').value) return loadSprints();
+  clearView('Select a project to begin.');
+  $('sprint').replaceChildren();
+  $('sprint').disabled = true;
+};
+$('sprint').onchange = () => {
+  remember(`sprint.${$('project').value}`, $('sprint').value);
+  clearView('Loading…');
+  load();
+};
+$('close').onclick = () => { setSelection(null); render(); };
+setInterval(() => { if (!document.hidden) load(); }, 60_000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+loadTags();
+start();
+
+// Reload when the dashboard's own files change. This only asks the local server, not Jira.
+let version = null;
+setInterval(async () => {
+  if (document.hidden) return;
+  try {
+    const next = (await get('/api/version')).version;
+    if (version && next !== version) location.reload();
+    version = next;
+  } catch {} // the server is restarting; try again on the next tick
+}, 2000);

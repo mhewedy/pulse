@@ -1,0 +1,13 @@
+dialog { width: min(440px, 92vw); padding: 24px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+dialog::backdrop { background: rgba(16, 22, 34, .4); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 16px; }
+dt { color: var(--ink-2); }
+dd { margin: 0; overflow-wrap: anywhere; }
+dialog label { display: block; margin-bottom: 12px; color: var(--ink-2); }
+dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+#person-error { margin-right: auto; color: var(--s0); }
+#suggest { width: min(900px, 94vw); }
+#suggest label { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--ink); white-space: nowrap; }
+#suggest select { margin-left: 0; max-width: 240px; }
+#suggest td, #suggest th { text-align: left; padding: 8px; vertical-align: top; }

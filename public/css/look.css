@@ -1,0 +1,61 @@
+/* Loaded last: refines the files before it. */
+/* Layout and look: top bar, overview row, grouped table */
+:root { --plane: #f5f5f7; --line: #ececef; --shadow: 0 1px 2px rgba(20, 24, 40, .05), 0 6px 20px rgba(20, 24, 40, .04); }
+@media (prefers-color-scheme: dark) { :root { --plane: #0f1115; --line: #262a33; --shadow: none; } }
+main { padding-top: 0; }
+main > header { align-items: center; margin: 0 -32px 20px; padding: 14px 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
+h1 { font-size: 18px; color: var(--ink); }
+h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.card { border-color: transparent; border-radius: 16px; box-shadow: var(--shadow); }
+@media (prefers-color-scheme: dark) { .card { border-color: var(--line); } }
+.top { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(0, 2.4fr) minmax(260px, 1fr); gap: 16px; }
+@media (max-width: 1200px) { .top { grid-template-columns: 1fr; } }
+.hero { display: flex; align-items: center; }
+#summary { display: flex; gap: 24px; align-items: center; margin: 0; }
+.ring { position: relative; width: 132px; height: 132px; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke: var(--line); stroke-width: 3.2; }
+.ring .arc { stroke: var(--s4); stroke-linecap: round; }
+.ring > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.ring b { font-size: 30px; font-weight: 600; }
+.ring span { font-size: 13px; }
+.fact { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.fact::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: var(--tone); }
+.fact b { min-width: 30px; font-size: 20px; font-weight: 600; color: var(--ink); }
+.row { grid-template-columns: 1fr; gap: 6px; padding: 8px 0; border: 0 !important; }
+.split { height: 28px; border-radius: 8px; }
+.split button { line-height: 28px; }
+.stack { height: 14px; border-radius: 7px; margin-bottom: 16px; }
+.tiles { margin-bottom: 8px; }
+.tile { box-shadow: none; }
+.tile > span:first-child { min-height: 0 !important; }
+th { border-bottom-width: 1px; font-weight: 500; }
+th.phase { padding: 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; border-bottom: 3px solid var(--tone); }
+th.dev { --tone: var(--s1); } th.qa { --tone: var(--s3); } th.done { --tone: var(--s4); }
+thead th:first-child, thead th:last-child { vertical-align: bottom; }
+td.name { padding: 7px 8px; }
+.id { display: flex; align-items: center; gap: 10px; }
+.avatar { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; font-size: 11px; font-weight: 700; background: var(--line); color: var(--ink-2); }
+.avatar.dev { background: var(--tint); color: var(--accent); }
+.avatar.qa { background: var(--qa-tint); color: var(--qa); }
+.who { display: block; line-height: 1.25; text-align: left; }
+.who bdi { display: block; font-size: 14px; font-weight: 600; }
+.who small { display: block; font-size: 12px; color: var(--ink-2); }
+.who small bdi { font-size: 12px; font-weight: 400; }
+td.name button { color: var(--ink); text-decoration: none; }
+td.name button:hover bdi:first-child { color: var(--accent); text-decoration: underline; }
+.role { margin-left: 0; }
+td button { border-radius: 10px; font-size: 15px; }
+.fact span { white-space: nowrap; }
+@media (max-width: 1500px) { main { padding-top: 0; } main > header { margin: 0 -20px 16px; padding: 12px 20px; } }
+/* The name fills its column, with role over Hide at the right edge and the bar under the name. */
+#matrix td.name { white-space: normal; }
+#matrix .member { display: block; }
+#matrix .id { display: grid; grid-template-columns: 26px minmax(0, 1fr) 30px; gap: 0 8px; align-items: center; }
+#matrix .id > .avatar, #matrix .id > .who, #matrix .id > button:not(.hide) { grid-row: 1 / 3; }
+#matrix .id > button:not(.hide) { min-width: 0; }
+#matrix .who bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; }
+#matrix .role { grid-column: 3; grid-row: 1; justify-self: end; padding: 0 6px; font-size: 10px; }
+#matrix td.name button.hide { grid-column: 3; grid-row: 2; justify-self: end; margin: 0; font-size: 11px; }
+#matrix .avatar { width: 26px; height: 26px; }
+#matrix .mini { width: auto; height: 4px; margin: 3px 38px 0 34px; }

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprint Dashboard</title>
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/overview.css">
+<link rel="stylesheet" href="/css/table.css">
+<link rel="stylesheet" href="/css/dialogs.css">
+<link rel="stylesheet" href="/css/look.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Sprint Dashboard</h1>
+      <div class="muted" id="updated" aria-live="polite">Loading projects…</div>
+    </div>
+    <div class="filters">
+      <label>Project <select id="project" disabled></select></label>
+      <label>Sprint <select id="sprint" disabled></select></label>
+    </div>
+  </header>
+
+  <div class="card" id="notice" role="alert" hidden></div>
+
+  <div id="content" hidden>
+    <div class="top">
+      <div class="card hero"><div id="summary" hidden></div></div>
+      <div class="card">
+        <h2>Progress</h2>
+        <div id="progress"></div>
+      </div>
+      <div class="card">
+        <h2>By type</h2>
+        <div id="types"></div>
+      </div>
+    </div>
+    <section class="card">
+      <h2>Where the work is</h2>
+      <div class="stack" id="stack"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+    <section class="card">
+      <div class="head">
+        <h2>Assignee × status</h2>
+        <span class="muted hint">Click a number to see the issues, or a name to tag the person ·
+          bar:<i class="key" style="--tone:var(--s1)"></i>Dev<i class="key" style="--tone:var(--s3)"></i>QA<i class="key" style="--tone:var(--s4)"></i>Done</span>
+        <div id="hidden-people" hidden></div>
+      </div>
+      <div class="scroll"><table id="matrix"></table></div>
+    </section>
+    <section class="card" id="detail" hidden>
+      <header>
+        <h2 id="detail-title"></h2>
+        <button class="plain" id="close">Close</button>
+      </header>
+      <div class="scroll"><table class="issues" id="issues"></table></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="suggest" aria-labelledby="suggest-title">
+  <h2 id="suggest-title"></h2>
+  <p class="muted" id="suggest-status" role="status"></p>
+  <div class="scroll"><table id="suggest-list"></table></div>
+  <div class="actions" style="margin-top:12px"><button type="button" class="plain" id="suggest-close">Close</button></div>
+</dialog>
+
+<dialog id="person" aria-labelledby="person-name">
+  <h2 id="person-name" dir="auto"></h2>
+  <dl id="person-info"></dl>
+  <form id="person-form">
+    <label>Role
+      <select id="person-role">
+        <option value="">—</option>
+        <option>DEV</option>
+        <option>QA</option>
+      </select>
+    </label>
+    <label>Note <textarea id="person-note" rows="3" maxlength="500"></textarea></label>
+    <div class="actions">
+      <span id="person-error" role="alert"></span>
+      <button type="button" class="plain" id="person-cancel">Cancel</button>
+      <button type="submit" class="plain">Save</button>
+    </div>
+  </form>
+</dialog>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

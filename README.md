@@ -1,0 +1,69 @@
+# Sprint dashboard
+
+Live view of a Jira sprint: tasks per assignee and status. It reads from Jira; the only changes it can make are reassigning an issue or moving its status, one at a time, when you press **Assign** or **Move**.
+
+Needs Node 22.13 or newer. No packages to install.
+
+## Run
+
+1. Copy `.env.example` to `.env` and put your Jira address and personal access token in it.
+2. From this folder, start the server:
+
+```powershell
+npm start
+```
+
+3. Open http://localhost:8787.
+
+## Always on (Windows, no admin needed)
+
+A scheduled task named **Sprint Dashboard** runs `keep-running.mjs` when you log in. It starts the server again if it stops or when `server.mjs` or anything in `server/` changes, and writes to `server.log`. You don't need `npm start` while it is on.
+
+Stop it until the next 5-minute check or login:
+
+```powershell
+Stop-ScheduledTask -TaskName 'Sprint Dashboard'; Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -match 'sprint-dashboard' | ForEach-Object { Stop-Process -Id $_.ProcessId }
+```
+
+Remove it for good (run the line above afterwards):
+
+```powershell
+Unregister-ScheduledTask -TaskName 'Sprint Dashboard' -Confirm:$false
+```
+
+To set it up again, for example on another machine, run this from this folder:
+
+```powershell
+$dir = (Get-Location).Path
+$me = "$env:USERDOMAIN\$env:USERNAME"
+Register-ScheduledTask -TaskName 'Sprint Dashboard' `
+  -Action (New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless `"$((Get-Command node).Source)`" `"$dir\keep-running.mjs`"" -WorkingDirectory $dir) `
+  -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $me), (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)) `
+  -Settings (New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable) `
+  -Principal (New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited)
+Start-ScheduledTask -TaskName 'Sprint Dashboard'
+```
+
+## Layout
+
+| Where | What |
+|---|---|
+| `server.mjs` | Starts the server |
+| `server/` | `routes` picks the handler; `jira` and `loaders` read Jira; `writes` changes things; `db` is SQLite; `files` serves the page |
+| `public/js/` | `main` loads data; `overview`, `matrix`, `detail` draw; `suggest`, `person` are the popups; `rules` holds the workflow |
+| `public/css/` | Styles per area; `look.css` loads last and refines the others |
+
+## Notes
+
+- The server listens on your machine only.
+- The table lists everyone in the project's Contributor or Developers role, including those with nothing in the sprint.
+- Press **Hide** beside a name to remove a member from the table; **Hidden (n)** above the table brings them back. Hiding applies to the current project only. Totals and suggestions still include them.
+- Click a name to give the person a role (DEV or QA) and a note. These are saved in `people.db` (SQLite) in this folder; nothing is written to Jira.
+- Role rules flag issues with the wrong person: DEV should not hold Testing, Deployment, Awaiting Release or Done; QA should not hold Open, In Progress, Development or Code Review. Change them in `FORBIDDEN` in `public/js/rules.js`. People without a role are not checked. Unassigned issues are always flagged, and the DEV people are offered for them. An issue still with Dev although all its sub-tasks are done is flagged too.
+- Click a ⚠ to fix an issue by **Reassign** or **Move status**. Reassign suggests the last person with the right role to hold it, else whoever opened it, else who has the least. Move status is preselected when the holder got the issue after its status last changed, or when its sub-tasks are done, and lists only the moves Jira allows. A move that needs more details opens in Jira instead. Nothing changes until you press the button, which acts in Jira under your name.
+- The open page reloads itself when you edit it. With `--watch`, edits to the server restart it too.
+- One bar each for stories and tasks and for bugs shows Dev (Open to Code Review), waiting on QA (Deployment, Testing) and Done (Awaiting Release, Done). Click a part to list its issues.
+- Sprint data is cached for 60 seconds because Jira limits requests to about 6 a minute.
+- No project is selected on first visit. The browser remembers your last project, and the last sprint you picked in each project.
+- Until you pick a sprint, it defaults to the one with "Current" in its name, otherwise the active one.
+- This folder is in OneDrive, so `.env` and `people.db` sync there too.

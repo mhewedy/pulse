@@ -1,0 +1,28 @@
+/* Stage counts, the stacked bar and its legend share one card. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px 0; margin-bottom: 18px; }
+.tile { padding: 0 16px; border: 0; border-left: 1px solid var(--line); border-radius: 0; font-size: 14px; }
+.tile:first-child { padding-left: 0; border-left: 0; }
+.tile > span { display: block; }
+.tile b { display: inline-block; margin-right: 8px; font-size: 30px; font-weight: 600; line-height: 1.35; }
+.tile b + span { display: inline; font-size: 13px; }
+.stack { display: flex; gap: 3px; height: 10px; border-radius: 5px; overflow: hidden; }
+.stack button { border: 0; padding: 0; min-width: 4px; cursor: pointer; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.legend b { color: var(--ink); }
+.dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+
+.grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.row { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: center; padding: 10px 0; font-size: 14px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row b { margin-left: 8px; font-size: 15px; font-weight: 600; color: var(--brand); }
+.split { display: flex; gap: 3px; height: 24px; border-radius: 7px; overflow: hidden; }
+.split button { min-width: max-content; padding: 0 8px; border: 0; font: inherit; font-size: 13px; line-height: 24px; font-weight: 600; white-space: nowrap; cursor: pointer; color: var(--ink); background: color-mix(in srgb, var(--tone) 32%, var(--surface)); }
+.split button:hover { background: color-mix(in srgb, var(--tone) 48%, var(--surface)); }
+.split .dev { --tone: var(--s1); }
+.split .qa { --tone: var(--s3); }
+.split .done { --tone: var(--s4); }
+@media (max-width: 600px) { .row { grid-template-columns: 1fr; gap: 6px; } }
+.bar { display: grid; grid-template-columns: 120px 1fr 32px; gap: 10px; align-items: center; margin-bottom: 4px; font-size: 14px; }
+.bar i { display: block; height: 8px; min-width: 8px; border-radius: 4px; background: var(--accent); }
+.bar > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }

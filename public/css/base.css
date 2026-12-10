@@ -1,0 +1,39 @@
+:root {
+  color-scheme: light;
+  --plane: #f6f7f9; --surface: #ffffff; --ink: #1c2330; --ink-2: #6b7385; --line: #e9ecf1;
+  --brand: #22324f; --accent: #3f66a8; --tint: #f1f4f9; --qa: #2f7d74; --qa-tint: #e8f4f2;
+  /* Status colours, matching the card colours on the Jira board */
+  --s0: #cc0000; --s1: #ff9933; --s2: #bfe4ff; --s3: #ffd600; --s4: #009900; --s5: #0d0d0d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plane: #101319; --surface: #171b23; --ink: #e9edf3; --ink-2: #949db0; --line: #262c37;
+    --brand: #c3d2ec; --accent: #86a9dc; --tint: #1f2531; --qa: #79c3b9; --qa-tint: #1b2b2a;
+    /* Done is near-black on the board, which would vanish on the dark background. */
+    --s5: #d9d9d9;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { padding: 24px 32px 48px; }
+h1 { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink-2); }
+h2 { margin: 0 0 14px; font-size: 16px; font-weight: 600; color: var(--brand); }
+.muted { color: var(--ink-2); font-weight: 400; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+main > header { align-items: flex-end; margin-bottom: 20px; }
+#summary { margin: 2px 0; font-size: 17px; color: var(--ink-2); }
+#summary b { margin-right: 2px; font-size: 32px; font-weight: 600; color: var(--brand); }
+#updated { font-size: 13px; }
+.filters { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--ink-2); }
+select { max-width: 280px; margin-left: 6px; }
+select, button.plain { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+select:hover, button.plain:hover { border-color: var(--accent); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; }
+section, .grid { margin-top: 16px; }
+#notice { margin-bottom: 16px; border-left: 4px solid var(--s1); }
