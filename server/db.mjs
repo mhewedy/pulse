@@ -22,7 +22,7 @@ for (const column of ['name', 'jira_key']) {
 // Members you have hidden, separately in each project.
 db.exec('CREATE TABLE IF NOT EXISTS hidden (project TEXT NOT NULL, username TEXT NOT NULL, PRIMARY KEY (project, username))');
 
-// The Jira connection. The token is stored encrypted (see settings.mjs).
+// Named values: the Jira connection (token encrypted, see settings.mjs) and each project's feature words.
 db.exec('CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)');
 
 export const readSetting = (name) => db.prepare('SELECT value FROM settings WHERE name = ?').get(name)?.value ?? '';

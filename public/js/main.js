@@ -3,7 +3,8 @@ import { $, el, countBy, notice } from './dom.js';
 import { get } from './api.js';
 import { ORDER } from './rules.js';
 import { renderActivity } from './activity.js';
-import { issues, setIssues, setMembers, setTags, setHiddenIds, setSelection, setActivity, onRender, render } from './state.js';
+import { issues, setIssues, setMembers, setTags, setHiddenIds, setSelection, setActivity, setFeatures, onRender, render } from './state.js';
+import { renderFeatures } from './features.js';
 import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
 import { renderDetail } from './detail.js';
@@ -13,6 +14,7 @@ onRender(() => {
   const statuses = [...countBy(issues, 'status').keys()]
     .sort((a, b) => (ORDER.indexOf(a) + 1 || 7.5) - (ORDER.indexOf(b) + 1 || 7.5));
   renderOverview();
+  renderFeatures();
   renderActivity();
   renderMatrix(statuses);
   renderDetail();
@@ -74,6 +76,12 @@ async function loadSprints() {
   clearView('Loading sprints…');
   setMembers([]);
   setHiddenIds(new Set());
+  setFeatures(null);
+  get(`/api/project/${project}/features`).then(({ data }) => {
+    if (project !== $('project').value) return;
+    setFeatures(data);
+    if (issues.length) render();
+  }).catch((e) => notice(`Feature list unavailable. ${e.message}`));
   get(`/api/project/${project}/hidden`).then(({ data }) => {
     if (project !== $('project').value) return;
     setHiddenIds(new Set(data));

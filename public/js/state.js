@@ -6,6 +6,7 @@ export let members = []; // everyone in the project, whether or not they hold an
 export let tags = {}; // role and note by Jira username, from the local database
 export let hiddenIds = new Set(); // usernames hidden in this project
 export let activity = null; // status changes per issue, which arrive after the issues
+export let features = null; // this project's feature words, null until loaded
 export let selection = null; // { who, statuses, label, only }: the issue list that is open
 
 export const setIssues = (value) => { issues = value; };
@@ -13,7 +14,8 @@ export const setMembers = (value) => { members = value; };
 export const setTags = (value) => { tags = value; };
 export const setHiddenIds = (value) => { hiddenIds = value; };
 export const setActivity = (value) => { activity = value; };
-export const setSelection = (value) => { selection = value; };
+export const setFeatures = (value) => { features = value; };
+export const setSelection =(value) => { selection = value; };
 
 // main.js supplies the drawing, so views can ask for it without importing each other.
 let draw = () => {};

@@ -6,7 +6,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 dialog label { display: block; margin-bottom: 12px; color: var(--ink-2); }
 dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
 .actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
-#person-error { margin-right: auto; color: var(--s0); }
+#person-error, #features-error { margin-right: auto; color: var(--s0); }
 #suggest { width: min(900px, 94vw); }
 /* The connection screen stands in for the whole dashboard. */
 .setting-up #content, .setting-up #notice, .setting-up .filters, .setting-up #updated { display: none !important; }

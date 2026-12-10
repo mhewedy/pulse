@@ -55,6 +55,7 @@
         <h2>By type</h2>
         <div id="types"></div>
       </div>
+      <div class="card" id="features" hidden></div>
     </div>
     <section class="card">
       <h2>Where the work is</h2>
@@ -92,6 +93,19 @@
   <p class="muted" id="suggest-status" role="status"></p>
   <div class="scroll"><table id="suggest-list"></table></div>
   <div class="actions" style="margin-top:12px"><button type="button" class="plain" id="suggest-close">Close</button></div>
+</dialog>
+
+<dialog id="features-edit" aria-labelledby="features-title">
+  <h2 id="features-title">Features in this project</h2>
+  <p class="muted">One feature a line: a name, a colon, then the words that mean it. A bug goes to the feature its title names first.</p>
+  <form id="features-form">
+    <label>Features <textarea id="features-text" rows="8" maxlength="2000" placeholder="Checkout: checkout, payment, basket" spellcheck="false"></textarea></label>
+    <div class="actions">
+      <span id="features-error" role="alert"></span>
+      <button type="button" class="plain" id="features-cancel">Cancel</button>
+      <button type="submit" class="plain">Save</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="person" aria-labelledby="person-name">

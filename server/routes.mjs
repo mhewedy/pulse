@@ -2,9 +2,9 @@
 import { HOSTS } from './config.mjs';
 import { cached } from './jira.mjs';
 import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity } from './loaders.mjs';
-import { allPeople, hiddenIn } from './db.mjs';
+import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
-import { assignIssue, moveIssue, putHidden, putPerson, putSettings } from './writes.mjs';
+import { assignIssue, moveIssue, putFeatures, putHidden, putPerson, putSettings } from './writes.mjs';
 import { connectionStatus } from './settings.mjs';
 import { serveFile, version } from './files.mjs';
 
@@ -32,7 +32,10 @@ export async function handle(req, res) {
     if (req.method === 'PUT' && assignee) return await assignIssue(req, res, assignee[1]);
     const hide = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/hidden(?:\/([^/]{1,200}))?$/);
     if (req.method === 'PUT' && hide?.[2]) return await putHidden(req, res, hide[1], decodeURIComponent(hide[2]));
+    const features = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/features$/);
+    if (features && req.method === 'PUT') return await putFeatures(req, res, features[1]);
     if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
+    if (features) return json(res, 200, { data: readSetting(`features ${features[1]}`) });
 
     const history = pathname.match(/^\/api\/history\/([A-Z][A-Z0-9_]*-\d+(?:,[A-Z][A-Z0-9_]*-\d+){0,99})$/);
     if (history) {

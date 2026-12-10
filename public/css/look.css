@@ -8,8 +8,24 @@ h1 { font-size: 18px; color: var(--ink); }
 h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 .card { border-color: transparent; border-radius: 16px; box-shadow: var(--shadow); }
 @media (prefers-color-scheme: dark) { .card { border-color: var(--line); } }
-.top { display: grid; grid-template-columns: minmax(380px, 1.3fr) minmax(0, 2.2fr) minmax(240px, 1fr); gap: 16px; }
-@media (max-width: 1200px) { .top { grid-template-columns: 1fr; } }
+.top { display: grid; grid-template-columns: minmax(380px, 1.3fr) minmax(0, 1.7fr) minmax(250px, .9fr) minmax(270px, 1.2fr); gap: 16px; }
+/* Without bugs the feature card is hidden, and the other three share the row. */
+.top:has(> #features[hidden]) { grid-template-columns: minmax(380px, 1.3fr) minmax(0, 2.2fr) minmax(240px, 1fr); }
+@media (max-width: 1300px) { .top, .top:has(> #features[hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .top, .top:has(> #features[hidden]) { grid-template-columns: minmax(0, 1fr); } }
+/* The type names take only the room they need, leaving the rest to the bars in the narrower card. */
+#types .bar { grid-template-columns: 100px minmax(0, 1fr) 24px; gap: 8px; }
+#features .head { margin: 0; flex-wrap: nowrap; align-items: baseline; }
+.link { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--accent); cursor: pointer; }
+#features .keys { margin: 0 0 4px; }
+#features .keys i { width: 10px; height: 10px; border-radius: 2px; }
+.keys i.open, .bars i.open { background: var(--s1); }
+.keys i.done, .bars i.done { background: var(--s4); }
+.feature { display: block; width: 100%; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 13px; text-align: left; color: var(--ink); cursor: pointer; }
+.feature .line { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+.feature .line strong { font-weight: 600; color: var(--alert); }
+.bars { display: flex; gap: 2px; height: 8px; min-width: 6px; }
+.bars i { border-radius: 3px; }
 .hero { display: flex; align-items: center; }
 #summary { display: flex; gap: 16px; align-items: center; margin: 0; }
 .team { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink); }

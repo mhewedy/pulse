@@ -2,7 +2,7 @@
 import { jira, write, whoIs, forgetIssues, forgetAll } from './jira.mjs';
 import { saveConnection } from './settings.mjs';
 import { movesFrom } from './loaders.mjs';
-import { ROLES, allPeople, savePerson, hiddenIn, setHidden } from './db.mjs';
+import { ROLES, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from './db.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
 
 async function refused(res, reply) {
@@ -91,6 +91,15 @@ export async function putHidden(req, res, project, username) {
   if (typeof body?.hidden !== 'boolean') return json(res, 400, { error: 'Invalid request' });
   setHidden(project, username, body.hidden);
   json(res, 200, { data: hiddenIn(project) });
+}
+
+// The words that tell which feature an issue belongs to, one feature a line.
+export async function putFeatures(req, res, project) {
+  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
+  const text = (await readJson(req).catch(() => null))?.text;
+  if (typeof text !== 'string' || text.length > 2000) return json(res, 400, { error: 'Keep the list under 2000 characters.' });
+  writeSetting(`features ${project}`, text.trim());
+  json(res, 200, { data: text.trim() });
 }
 
 export async function putPerson(req, res, username) {
