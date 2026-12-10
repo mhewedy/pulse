@@ -147,8 +147,9 @@ export async function loadActivity(project, sprintId) {
     return {
       key,
       status: fields.status.name,
+      created: Date.parse(fields.created),
       since: Date.parse(moves.at(-1)?.at ?? fields.created),
-      moves: moves.map((c) => [c.fromString, c.toString]),
+      moves: moves.map((c) => [c.fromString, c.toString, Date.parse(c.at)]),
       handoffs: changes.filter((c) => c.field === 'assignee')
         .map((c) => [username(c.from, c.fromString), username(c.to, c.toString)]),
     };

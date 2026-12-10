@@ -63,6 +63,27 @@ export function workDaysSince(time) {
   }
 }
 
+// The stages whose duration is measured.
+export const TIMED = [
+  { name: 'Open', statuses: ['Open'], tone: 'var(--s0)' },
+  { name: 'Development', statuses: ['In Progress', 'Development'], tone: 'var(--s1)' },
+  { name: 'Code review', statuses: ['Code Review'], tone: 'var(--s2)' },
+  { name: 'Deployment', statuses: ['Deployment'], tone: 'var(--s3)' },
+  { name: 'Testing', statuses: ['Testing'], tone: 'var(--s3)' },
+];
+
+// Working time between two moments, in days and parts of days.
+export function workTime(from, to) {
+  let days = 0;
+  for (let at = from; at < to;) {
+    const midnight = new Date(at).setHours(24, 0, 0, 0);
+    const end = Math.min(midnight, to);
+    if (!WEEKEND.includes(new Date(at).getDay())) days += (end - at) / 86_400_000;
+    at = end;
+  }
+  return days;
+}
+
 // Still with Dev although every sub-task under it is done.
 export const behindSubtasks = (issue) => phaseOf(issue) === 'dev' && issue.subtasks?.length > 0
   && issue.subtasks.every((s) => phaseOf(s) === 'done');
