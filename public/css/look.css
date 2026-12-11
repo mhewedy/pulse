@@ -86,3 +86,11 @@ td button { border-radius: 10px; font-size: 15px; }
 #info { position: fixed; z-index: 10; width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 28px rgba(20, 24, 40, .18); font-size: 13px; line-height: 1.45; color: var(--ink); }
 #info ul { margin: 0; padding-left: 16px; }
 #info li + li { margin-top: 6px; }
+
+/* What everything below is about: the chosen project and sprint. */
+.filters { align-items: center; gap: 10px; }
+.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 4px 4px 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); border-radius: 12px; background: var(--tint); }
+.scope label { font-weight: 600; color: var(--accent); }
+.scope select { max-width: 265px; padding: 4px 6px; font-weight: 600; color: var(--brand); }
+.views { margin-left: 0; }
+.views button { padding-inline: 12px; }

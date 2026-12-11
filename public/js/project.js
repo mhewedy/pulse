@@ -6,7 +6,7 @@ import { WEEKEND } from './rules.js';
 import { sprints } from './state.js';
 import { infoButton } from './info.js';
 
-let shown = null; // { project, stats, fetchedAt, error, refreshing, far, allSprints }
+let shown = null; // { project, stats, fetchedAt, error, refreshing, far, allSprints, back }
 
 const FIRST_SPRINTS = 10;
 
@@ -71,7 +71,7 @@ function periods(first) {
     list.push({
       from, to: at.getTime(), created: 0, bugs: 0, finished: 0, changes: 0, people: new Set(),
       label: byWeek ? new Date(from).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-        : new Date(from).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }),
+        : new Date(from).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }),
     });
   }
   return { list, word: byWeek ? 'week' : 'month' };
@@ -274,4 +274,9 @@ export function renderProject() {
       ]),
       chart('columns', 'People active', 'people', buckets, [{ label: 'People', tone: 'var(--s1)', at: (p) => p.people.size }])),
     sprintList(stats));
+  // A long calendar opens at today; if scrolled back, it stays there through redraws.
+  const strip = body.querySelector('.weeks');
+  strip.scrollLeft = strip.scrollWidth - strip.clientWidth - (shown.back ?? 0);
+  const mine = shown;
+  strip.onscroll = () => { mine.back = Math.max(0, strip.scrollWidth - strip.clientWidth - strip.scrollLeft); };
 }
