@@ -9,6 +9,7 @@ import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
 import { renderDetail } from './detail.js';
 import { renderBoard } from './board.js';
+import { loadProject, renderProject } from './project.js';
 import { initSetup } from './setup.js';
 import { initInfo } from './info.js';
 import { param, setParams } from './url.js';
@@ -25,6 +26,7 @@ onRender(() => {
   renderMatrix(statuses);
   renderDetail();
   renderBoard(statuses);
+  renderProject();
 });
 
 let latest = 0;
@@ -49,6 +51,9 @@ function showView(name) {
     button.ariaPressed = String(on);
     $(`view-${button.dataset.view}`).hidden = !on;
   }
+  // The Project tab is about all sprints, so there is none to pick.
+  $('sprint-pick').hidden = name === 'project';
+  $('sprint-dates').hidden = name === 'project';
 }
 for (const button of document.querySelectorAll('.views button')) {
   button.onclick = () => {
@@ -58,10 +63,11 @@ for (const button of document.querySelectorAll('.views button')) {
     // A list opened on one view does not follow to the next.
     setSelection(null);
     if (issues.length) render();
+    if (button.dataset.view === 'project') loadProject($('project').value);
   };
 }
 const first = param('view') ?? recall('view');
-showView(['board', 'team'].includes(first) ? first : 'overview');
+showView(['board', 'team', 'project'].includes(first) ? first : 'overview');
 
 function clearView(message) {
   latest++; // drops any answer still on its way for the previous choice
@@ -132,6 +138,9 @@ async function loadSprints() {
   $('sprint').disabled = true;
   setSprints([]);
   showDates();
+  $('project-body').replaceChildren();
+  if (!$('view-project').hidden) loadProject(project);
+  renderProject();
   const request = latest;
   try {
     const { data } = await get(`/api/project/${project}/sprints`);
@@ -149,6 +158,7 @@ async function loadSprints() {
       el('option', { value: s.id, selected: s === chosen }, s.state === 'future' ? s.name : `${s.name} (${s.state})`)));
     $('sprint').disabled = false;
     setSprints(data);
+    renderProject();
     setParams({ project, sprint: $('sprint').value });
     showDates();
     await load();

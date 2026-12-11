@@ -43,6 +43,7 @@ Run these from this folder:
 
 - The server listens on your machine only.
 - The top bar switches between **Overview** (how the sprint is doing), **Board** (each issue) and **Team** (who has what: the assignee table). The Team tab shows how many issues are flagged there.
+- **Project** shows the whole project over time in charts: a calendar of daily activity, issues created and finished, growth, bugs and tasks, and how many people were active, a table of sprints, and when it started, its busiest period and whether it is still active. By week, or by month once the project is over a year old. Nobody is named. Jira’s history is read at most every 6 hours.
 - The table lists everyone in the project's Contributor or Developers role, including those with nothing in the sprint.
 - The **Tasks** and **Bugs** columns count what each DEV person has had in the sprint, even if someone else has it now; tasks are anything but bugs. Click a number to list them.
 - The **i** beside each title says how that card or table is calculated. The wording is in `public/js/info.js`.

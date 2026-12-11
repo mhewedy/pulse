@@ -25,17 +25,17 @@ export async function whoIs(url, token) {
   return me.displayName || me.name;
 }
 
-export async function jira(path, attempt = 1) {
+export async function jira(path, attempt = 1, timeout = 30_000) {
   const { url, token } = connected();
   const res = await fetch(url + path, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-    signal: AbortSignal.timeout(30_000),
+    signal: AbortSignal.timeout(timeout),
     redirect: 'error',
   });
   if (res.ok) return res.json();
   if (res.status === 429 && attempt <= 3) {
     await sleep(Math.max(Number(res.headers.get('retry-after')) || 0, 10) * 1000);
-    return jira(path, attempt + 1);
+    return jira(path, attempt + 1, timeout);
   }
   // Jira also answers 401 to someone it has signed in who lacks a permission, so tell the two apart.
   const user = res.headers.get('x-ausername');

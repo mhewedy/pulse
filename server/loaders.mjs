@@ -187,3 +187,66 @@ export async function loadActivity(project, sprintId) {
     };
   });
 }
+
+// Statuses that count as finished: the work has passed testing.
+const FINISHED = new Set(['Awaiting Release', 'Done']);
+
+// The whole project over time, from every issue's history, as counts per day. Nobody is named:
+// the people active on a day are numbers, enough to tell how many there were in a week or month.
+export async function loadStats(project) {
+  const fields = await jira('/rest/api/2/field');
+  const sprintField = fields.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint')?.id;
+  const jql = encodeURIComponent(`project = "${project}" ORDER BY created ASC`);
+  const all = [];
+  let page;
+  do {
+    // History makes these answers large and slow, so they are given longer than usual.
+    page = await jira(`/rest/api/2/search?jql=${jql}&startAt=${all.length}&maxResults=100&expand=changelog&fields=created,status,issuetype${sprintField ? `,${sprintField}` : ''}`, 1, 120_000);
+    all.push(...page.issues);
+  } while (all.length < page.total && page.issues.length);
+
+  const days = {};
+  const on = (date) => (days[date.slice(0, 10)] ??= { created: 0, bugs: 0, finished: 0, changes: 0, people: new Set() });
+  const numbers = new Map();
+  const sprints = {};
+  let finished = 0;
+
+  for (const { fields: f, changelog } of all) {
+    const made = on(f.created);
+    made.created++;
+    made.changes++;
+    if (f.issuetype.name === 'Bug') made.bugs++;
+    let finishedAt = null;
+    for (const history of changelog.histories) {
+      const day = on(history.created);
+      day.changes++;
+      const who = history.author?.name;
+      if (who) {
+        if (!numbers.has(who)) numbers.set(who, numbers.size);
+        day.people.add(numbers.get(who));
+      }
+      // The first time it passed; one that later went back is not finished.
+      if (history.items.some((i) => i.field === 'status' && FINISHED.has(i.toString))) finishedAt ??= history.created;
+    }
+    const done = FINISHED.has(f.status.name);
+    if (done) {
+      finished++;
+      on(finishedAt ?? f.created).finished++;
+    }
+    // The sprint field is text such as "...Sprint@1a[id=12,rapidViewId=3,...]".
+    for (const entry of f[sprintField] ?? []) {
+      const id = typeof entry === 'string' ? entry.match(/[\[,]id=(\d+)/)?.[1] : entry?.id;
+      if (!id) continue;
+      sprints[id] ??= { issues: 0, finished: 0 };
+      sprints[id].issues++;
+      if (done) sprints[id].finished++;
+    }
+  }
+  return {
+    total: all.length,
+    finished,
+    first: all[0]?.fields.created ?? null,
+    sprints,
+    days: Object.fromEntries(Object.entries(days).map(([date, d]) => [date, { ...d, people: [...d.people] }])),
+  };
+}

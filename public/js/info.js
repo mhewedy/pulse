@@ -60,6 +60,29 @@ const ABOUT = {
     'Assignments made before the sprint count too. QA and untagged people are not counted.',
     'How long they held it, and whether they worked on it, is not looked at.',
   ],
+  activity: [
+    'All of the project’s issues are counted, whether or not they were ever in a sprint.',
+    'Changes: everything done to the project’s issues in Jira (created, edited, moved, assigned, commented history).',
+    'The shades split the days that had any activity into four equal groups; hover a day for its number.',
+  ],
+  flow: [
+    'Created: issues opened in the period.',
+    'Finished: issues now in Awaiting Release or Done, counted when they first got there.',
+  ],
+  growth: [
+    'The whole height is every issue that existed by then.',
+    'Finished: those of them that had passed testing. Still open: the rest.',
+  ],
+  people: [
+    'How many different people changed at least one issue in the period. Nobody is named.',
+  ],
+  kinds: [
+    'Issues opened in the period, split into bugs and everything else.',
+  ],
+  sprints: [
+    'Every sprint on the project’s boards, with this project’s issues that have been in it.',
+    'An issue carried over counts in each sprint it was in; Finished is its status now.',
+  ],
   matrix: [
     'A status number is the issues in that status assigned to that person now. Total is all of theirs.',
     'The bar under a name splits their current issues into Dev, QA and Done.',

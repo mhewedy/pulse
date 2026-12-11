@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/css/dialogs.css">
 <link rel="stylesheet" href="/css/activity.css">
 <link rel="stylesheet" href="/css/board.css">
+<link rel="stylesheet" href="/css/project.css">
 <link rel="stylesheet" href="/css/look.css">
 </head>
 <body>
@@ -23,10 +24,11 @@
       <button type="button" data-view="overview">Overview</button>
       <button type="button" data-view="board">Board</button>
       <button type="button" data-view="team">Team <span id="team-warn" hidden></span></button>
+      <button type="button" data-view="project">Project</button>
     </nav>
     <div class="filters">
       <label>Project <select id="project" disabled></select></label>
-      <label>Sprint <select id="sprint" disabled></select></label>
+      <label id="sprint-pick">Sprint <select id="sprint" disabled></select></label>
       <span id="sprint-dates" aria-live="polite"></span>
       <button type="button" class="plain" id="settings" hidden>Jira settings</button>
     </div>
@@ -116,6 +118,7 @@
     </div>
    </div>
   </div>
+  <div id="view-project" hidden><div id="project-body"></div></div>
 </main>
 
 <div id="info" role="status" hidden></div>

@@ -1,0 +1,46 @@
+/* The Project tab: headline numbers over charts. */
+#project-body { display: flex; flex-direction: column; gap: 16px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.fact-card { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.fact-card b { font-size: 28px; font-weight: 600; line-height: 1.2; }
+.fact-card b.good { color: var(--s4); }
+.fact-card b.low { color: var(--s1); }
+.fact-card b.bad { color: var(--alert); }
+.graphs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.graphs > :first-child { grid-column: 1 / -1; }
+@media (max-width: 900px) { .graphs { grid-template-columns: minmax(0, 1fr); } }
+.graph .head { margin-bottom: 18px; }
+.graph .head h2 { margin: 0; }
+.graph .keys { display: flex; gap: 16px; font-size: 12px; }
+.graph .keys i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: 3px; }
+.graph .frame { display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-rows: 180px 18px; gap: 6px 8px; }
+.graph .axis, .graph .dates, .graph .area { position: relative; font-size: 11px; }
+.graph .axis span { position: absolute; right: 0; transform: translateY(-50%); }
+.graph .dates { grid-column: 2; }
+.graph .dates span { position: absolute; white-space: nowrap; transform: translateX(-50%); }
+.graph .dates span:first-child { transform: none; }
+.graph .dates span:last-child { transform: translateX(-100%); }
+.graph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.graph polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.graph .rule { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.graph .area i { position: absolute; top: 0; bottom: 0; }
+.graph .area i:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+#project-body section { margin: 0; }
+.sprints table { width: 100%; font-size: 14px; }
+.sprints th, .sprints td { padding: 8px; text-align: left; }
+.graph polygon { stroke: none; }
+.graph .keys.solid i { width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; }
+.calendar { display: flex; gap: 8px; font-size: 11px; }
+.weekdays, .weeks > div { display: grid; grid-template-rows: 16px repeat(7, 15px); gap: 3px; }
+.weeks { display: flex; flex: 1; gap: 3px; min-width: 0; overflow-x: auto; }
+.weeks > div { flex: 1; min-width: 11px; max-width: 90px; grid-template-columns: minmax(0, 1fr); }
+.weeks span { white-space: nowrap; }
+.weeks i, .shades i { border-radius: 3px; }
+.shades { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.shades i { width: 11px; height: 11px; }
+.calendar .l0, .shades .l0 { background: var(--line); }
+.calendar .l1, .shades .l1 { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+.calendar .l2, .shades .l2 { background: color-mix(in srgb, var(--accent) 52%, var(--surface)); }
+.calendar .l3, .shades .l3 { background: color-mix(in srgb, var(--accent) 76%, var(--surface)); }
+.calendar .l4, .shades .l4 { background: var(--accent); }
+.calendar i:hover { outline: 1px solid var(--ink); }
