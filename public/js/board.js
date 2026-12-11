@@ -1,0 +1,180 @@
+// The board: every issue as a card under its status. Dragging a card, or the button in its
+// popup, opens the move box, so nothing changes in Jira by itself.
+import { $, el, dot, shortName } from './dom.js';
+import { stageOf, phaseOf, flagged, workDaysSince, STUCK_AFTER } from './rules.js';
+import { issues, members, tags, activity, render } from './state.js';
+import { draggable, droppable, openDrop } from './drag.js';
+import { openSuggestion } from './suggest.js';
+import { param, setParams } from './url.js';
+
+const URGENT = /blocker|critical|high/i;
+// Grouped by person, a cell shows this many cards until "more" is pressed.
+const FEW = 2;
+const opened = new Set(); // "person|status" cells showing everything
+// People whose rows are folded away, kept in the address like the filters.
+const folded = new Set((param('closed') ?? '').split(',').filter(Boolean));
+function fold(person) {
+  if (!folded.delete(person)) folded.add(person);
+  setParams({ closed: [...folded].join(',') });
+  render();
+}
+
+const link = (issue) => el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer', draggable: false }, issue.key);
+const held = (issue) => ({ who: issue.assignee, id: issue.assigneeId ?? null, status: issue.status });
+
+// The filters live in the address as well as in their controls.
+const filters = { q: param('q') ?? '', person: param('person') ?? '', type: param('type') ?? '', group: param('group') ?? '' };
+const personOf = (issue) => issue.assigneeId || 'none';
+
+function filterBy(values) {
+  Object.assign(filters, values);
+  setParams(filters);
+  render();
+}
+
+// Options come from the sprint, so they are refilled each time. A choice the sprint no longer has is dropped.
+function fill(name, all, options) {
+  const select = $(`board-${name}`);
+  select.replaceChildren(el('option', { value: '' }, all),
+    ...[...options].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => el('option', { value }, label)));
+  if (issues.length && filters[name] && !options.has(filters[name])) {
+    filters[name] = '';
+    setParams(filters);
+  }
+  select.value = filters[name];
+}
+
+function card(issue, since, showWho) {
+  const days = since === undefined ? null : workDaysSince(since);
+  const late = days > STUCK_AFTER && phaseOf(issue) !== 'done';
+  const box = el('article', { className: 'task', tabIndex: 0, title: `${issue.key}: ${issue.summary}` },
+    el('div', { className: 'line' }, link(issue),
+      el('span', { className: issue.type === 'Bug' ? 'type bug' : 'type' }, issue.type),
+      ...(URGENT.test(issue.priority) ? [el('span', { className: 'urgent' }, issue.priority)] : [])),
+    el('p', { dir: 'auto' }, issue.summary),
+    el('div', { className: 'line foot' },
+      el('bdi', {}, showWho ? shortName(issue.assignee) : ''),
+      ...(flagged(issue) ? [el('button', {
+        type: 'button', className: 'warn', title: 'Suggest a fix', ariaLabel: `Suggest a fix for ${issue.key}`,
+        onclick: () => openSuggestion(issue.assignee, issue.status),
+      }, '⚠')] : []),
+      el('span', { className: late ? 'days late' : 'days', title: 'Working days in this status' }, days === null ? '' : `${days}d`)));
+  const open = (event) => { if (!event.target.closest('a, button')) openCard(issue); };
+  box.onclick = open;
+  box.onkeydown = (event) => { if (event.key === 'Enter') open(event); };
+  draggable(box, { ...held(issue), keys: [issue.key] });
+  return box;
+}
+
+export function renderBoard(statuses) {
+  fill('person', 'Everyone', new Map(issues.map((i) => [personOf(i), shortName(i.assignee)])));
+  fill('type', 'All types', new Map(issues.map((i) => [i.type, i.type])));
+  if ($('board-search').value !== filters.q) $('board-search').value = filters.q;
+  const words = filters.q.trim().toLowerCase();
+  const grouped = Boolean(filters.group);
+  $('board-group').checked = grouped;
+  $('board-reset').hidden = !Object.values(filters).some(Boolean);
+  const shown = issues.filter((i) => (!filters.person || personOf(i) === filters.person)
+    && (!filters.type || i.type === filters.type)
+    && (!words || `${i.key} ${i.summary}`.toLowerCase().includes(words)));
+  $('board-count').textContent = shown.length === issues.length ? `${issues.length} issues` : `${shown.length} of ${issues.length} issues`;
+
+  const since = new Map((activity ?? []).map((a) => [a.key, a.since]));
+  const inStatus = new Map(statuses.map((s) => [s, shown.filter((i) => i.status === s)
+    .sort((a, b) => (since.get(a.key) ?? Infinity) - (since.get(b.key) ?? Infinity))]));
+  // A status the sprint has nothing in is a thin strip. Filters leave the widths as they are.
+  const used = new Set(issues.map((i) => i.status));
+  const columns = statuses.map((s) => (used.has(s) ? 'minmax(170px, 1fr)' : '44px')).join(' ');
+
+  const board = $('board');
+  // The page redraws every minute; each column must stay where it was scrolled to.
+  const scrolled = new Map([...board.querySelectorAll('.stack-of')].map((n) => [n.dataset.at, n.scrollTop]));
+  const sideways = board.scrollLeft;
+
+  const column = (status, list, lane) => {
+    const at = `${lane?.who ?? ''}|${status}`;
+    // Hiding a single card would save no room, so "more" starts at two hidden.
+    const long = Boolean(lane) && list.length > FEW + 1;
+    const all = opened.has(at);
+    const stack = el('div', { className: 'stack-of' },
+      ...(long && !all ? list.slice(0, FEW) : list).map((i) => card(i, since.get(i.key), !lane)),
+      ...(long ? [el('button', {
+        type: 'button', className: 'link more', ariaExpanded: String(all),
+        onclick: () => { if (all) opened.delete(at); else opened.add(at); render(); },
+      }, all ? 'Show less' : `${list.length - FEW} more`)] : []));
+    stack.dataset.at = at;
+    const box = el('div', { className: used.has(status) ? 'column' : 'column empty', ariaLabel: status }, stack);
+    // Within a person's row the drop also hands the card to them; otherwise the holder stays.
+    droppable(box, (from) => ({ status, who: lane ? lane.who : from.who, id: lane ? lane.id : from.id }));
+    return box;
+  };
+  const row = (className, ...cells) => el('div', { className, style: `grid-template-columns:${columns}` }, ...cells);
+
+  const head = row('board-head', ...statuses.map((s) => el('div', {
+    className: used.has(s) ? '' : 'empty', title: `${s}: ${inStatus.get(s).length}`,
+  }, dot(stageOf({ status: s })), el('span', {}, s), el('b', {}, String(inStatus.get(s).length)))));
+
+  const lanes = grouped
+    ? [...new Set(shown.map((i) => i.assignee))]
+      .map((who) => ({ who, list: shown.filter((i) => i.assignee === who) }))
+      .sort((a, b) => b.list.length - a.list.length)
+      .flatMap(({ who, list }) => {
+        const lane = { who, id: list[0].assigneeId ?? null };
+        const role = tags[lane.id]?.role;
+        const person = personOf(list[0]);
+        const shut = folded.has(person);
+        const name = el('button', { type: 'button', ariaExpanded: String(!shut), onclick: () => fold(person) },
+          el('span', { className: 'arrow', ariaHidden: 'true' }, shut ? '▸' : '▾'),
+          el('bdi', {}, shortName(who)),
+          el('span', { className: 'muted' }, `${role ? ` · ${role}` : ''} · ${list.length}`));
+        return [
+          el('h3', {}, name),
+          ...(shut ? [] : [row('lane', ...statuses.map((s) => column(s, list.filter((i) => i.status === s), lane)))]),
+        ];
+      })
+    : [row('lane', ...statuses.map((s) => column(s, inStatus.get(s))))];
+
+  board.classList.toggle('grouped', grouped);
+  board.replaceChildren(head, ...lanes);
+  for (const stack of board.querySelectorAll('.stack-of')) stack.scrollTop = scrolled.get(stack.dataset.at) ?? 0;
+  board.scrollLeft = sideways;
+}
+
+// One card up close: where to move it and whom to give it to.
+function openCard(issue) {
+  const people = Object.entries(tags).filter(([, tag]) => tag.role).map(([id, tag]) => ({
+    id,
+    role: tag.role,
+    who: issues.find((i) => i.assigneeId === id)?.assignee ?? members.find((m) => m.id === id)?.name ?? (tag.name || id),
+  })).sort((a, b) => a.who.localeCompare(b.who));
+  const from = held(issue);
+  $('card-title').textContent = `${issue.key} · ${issue.type}${issue.priority ? ` · ${issue.priority}` : ''}`;
+  $('card-summary').textContent = issue.summary;
+  $('card-link').href = issue.url;
+
+  const status = $('card-status');
+  const statuses = [...$('board').querySelectorAll('.board-head span:not(.dot)')].map((n) => n.textContent);
+  status.replaceChildren(...statuses.map((s) => el('option', { value: s, selected: s === issue.status }, s)));
+  const person = $('card-person');
+  person.replaceChildren(
+    el('option', { value: '' }, shortName(issue.assignee)),
+    ...people.filter((p) => p.id !== issue.assigneeId).map((p) => el('option', { value: p.id }, `${shortName(p.who)} (${p.role})`)));
+
+  const update = () => { $('card-go').disabled = status.value === issue.status && !person.value; };
+  status.onchange = update;
+  person.onchange = update;
+  update();
+  $('card-go').onclick = () => {
+    const next = people.find((p) => p.id === person.value);
+    $('card').close();
+    openDrop({ ...from, keys: [issue.key] }, { status: status.value, who: next?.who ?? from.who, id: next?.id ?? from.id });
+  };
+  $('card').showModal();
+}
+
+$('card-close').onclick = () => $('card').close();
+$('board-person').onchange = (event) => filterBy({ person: event.target.value });
+$('board-type').onchange = (event) => filterBy({ type: event.target.value });
+$('board-group').onchange = (event) => filterBy({ group: event.target.checked ? '1' : '' });
+$('board-search').oninput = (event) => filterBy({ q: event.target.value });
+$('board-reset').onclick = () => filterBy({ q: '', person: '', type: '', group: '' });

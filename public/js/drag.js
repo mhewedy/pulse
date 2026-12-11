@@ -1,4 +1,4 @@
-// Dragging a number in the table to another cell: pick the issues, then move and reassign them.
+// Dragging a number in the table, or a card on the board: pick the issues, then move and reassign them.
 // A drop changes nothing by itself; only the button in the box that opens does.
 import { $, el, dot, shortName } from './dom.js';
 import { put, movesFor } from './api.js';
@@ -8,7 +8,7 @@ import { issues, tags, render } from './state.js';
 // Jira accepts about 6 requests a minute and a move takes two, so one drop is kept small.
 const MOST = 10;
 
-let held = null; // the cell being dragged: { who, id, status }
+let held = null; // what is being dragged: { who, id, status }, plus keys when it is a card
 
 export function draggable(button, from) {
   button.draggable = true;
@@ -23,18 +23,20 @@ export function draggable(button, from) {
 // Another status, or another person who can be assigned to.
 const takes = (to) => held && (held.who !== to.who ? Boolean(to.id) : held.status !== to.status);
 
+// "to" may depend on what is dragged, so it can be a function of it.
 export function droppable(cell, to) {
+  const target = () => (typeof to === 'function' ? held && to(held) : to);
   cell.ondragover = (event) => {
-    if (!takes(to)) return;
+    if (!held || !takes(target())) return;
     event.preventDefault();
     cell.classList.add('over');
   };
   cell.ondragleave = (event) => { if (!cell.contains(event.relatedTarget)) cell.classList.remove('over'); };
   cell.ondrop = (event) => {
     cell.classList.remove('over');
-    if (!takes(to)) return;
+    if (!held || !takes(target())) return;
     event.preventDefault();
-    openDrop(held, to);
+    openDrop(held, target());
     held = null;
   };
 }
@@ -43,16 +45,16 @@ let opened = 0;
 let running = false;
 let stop = false;
 
-async function openDrop(from, to) {
+export async function openDrop(from, to) {
   if (running) return;
   const request = ++opened;
   const moving = from.status !== to.status;
   const assigning = from.who !== to.who;
-  const list = issues.filter((i) => i.assignee === from.who && i.status === from.status);
+  const list = issues.filter((i) => (from.keys ? from.keys.includes(i.key) : i.assignee === from.who && i.status === from.status));
   const role = tags[to.id]?.role;
   const verb = moving && assigning ? 'Move and reassign' : moving ? 'Move' : 'Reassign';
 
-  $('drop-title').textContent = `${verb}: ${list.length} issue${list.length === 1 ? '' : 's'} in the cell`;
+  $('drop-title').textContent = from.keys ? `${verb}: ${from.keys.join(', ')}` : `${verb}: ${list.length} issue${list.length === 1 ? '' : 's'} in the cell`;
   // What changes, as "was → becomes"; what stays is shown once.
   const change = (label, was, becomes) => el('span', { className: 'change' },
     el('span', { className: 'muted' }, label), was, ...(becomes ? [el('span', { className: 'muted' }, '→'), becomes] : []));
@@ -71,7 +73,7 @@ async function openDrop(from, to) {
 
   // The server only assigns to people you have tagged.
   if (assigning && !role) {
-    $('drop-status').textContent = `Tag ${shortName(to.who)} as DEV or QA first: click their name in the table.`;
+    $('drop-status').textContent = `Tag ${shortName(to.who)} as DEV or QA first: click their name in the Overview table.`;
     return;
   }
 

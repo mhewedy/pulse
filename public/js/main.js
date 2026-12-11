@@ -8,8 +8,10 @@ import { renderFeatures } from './features.js';
 import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
 import { renderDetail } from './detail.js';
+import { renderBoard } from './board.js';
 import { initSetup } from './setup.js';
 import { initInfo } from './info.js';
+import { param, setParams } from './url.js';
 
 initInfo();
 
@@ -22,6 +24,7 @@ onRender(() => {
   renderActivity();
   renderMatrix(statuses);
   renderDetail();
+  renderBoard(statuses);
 });
 
 let latest = 0;
@@ -38,6 +41,23 @@ async function loadTags() {
 // Browser storage can be blocked; the dashboard still works without remembering.
 const remember = (key, value) => { try { localStorage.setItem(`dashboard.${key}`, value); } catch {} };
 const recall = (key) => { try { return localStorage.getItem(`dashboard.${key}`); } catch { return null; } };
+
+// The two ways of looking at a sprint share the pickers and the data.
+function showView(name) {
+  for (const button of document.querySelectorAll('.views button')) {
+    const on = button.dataset.view === name;
+    button.ariaPressed = String(on);
+    $(`view-${button.dataset.view}`).hidden = !on;
+  }
+}
+for (const button of document.querySelectorAll('.views button')) {
+  button.onclick = () => {
+    remember('view', button.dataset.view);
+    setParams({ view: button.dataset.view });
+    showView(button.dataset.view);
+  };
+}
+showView((param('view') ?? recall('view')) === 'board' ? 'board' : 'overview');
 
 function clearView(message) {
   latest++; // drops any answer still on its way for the previous choice
@@ -117,7 +137,7 @@ async function loadSprints() {
       $('updated').textContent = 'This project has no sprints.';
       return;
     }
-    const saved = recall(`sprint.${project}`);
+    const saved = (param('project') === project && param('sprint')) || recall(`sprint.${project}`);
     const chosen = data.find((s) => String(s.id) === saved)
       ?? data.find((s) => /current/i.test(s.name) && s.state !== 'closed')
       ?? data.find((s) => s.state === 'active')
@@ -126,6 +146,7 @@ async function loadSprints() {
       el('option', { value: s.id, selected: s === chosen }, s.state === 'future' ? s.name : `${s.name} (${s.state})`)));
     $('sprint').disabled = false;
     sprints = data;
+    setParams({ project, sprint: $('sprint').value });
     showDates();
     await load();
   } catch (e) {
@@ -136,7 +157,7 @@ async function loadSprints() {
 async function start() {
   try {
     const { data } = await get('/api/projects');
-    const saved = recall('project');
+    const saved = param('project') ?? recall('project');
     $('project').replaceChildren(
       el('option', { value: '' }, 'Select a project…'),
       ...data.map((p) => el('option', { value: p.key, selected: p.key === saved }, `${p.name} (${p.key})`)));
@@ -152,6 +173,7 @@ async function start() {
 
 $('project').onchange = () => {
   remember('project', $('project').value);
+  setParams({ project: $('project').value, sprint: '' });
   if ($('project').value) return loadSprints();
   clearView('Select a project to begin.');
   $('sprint').replaceChildren();
@@ -160,6 +182,7 @@ $('project').onchange = () => {
 };
 $('sprint').onchange = () => {
   remember(`sprint.${$('project').value}`, $('sprint').value);
+  setParams({ sprint: $('sprint').value });
   showDates();
   clearView('Loading…');
   load();

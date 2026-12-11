@@ -1,0 +1,51 @@
+/* The view switch in the top bar, and the board of cards. */
+.views { display: flex; gap: 2px; margin-right: auto; margin-left: 12px; padding: 3px; border-radius: 10px; background: var(--plane); }
+.views button { padding: 4px 16px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; color: var(--ink-2); cursor: pointer; }
+.views button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(20, 24, 40, .12); }
+
+.board-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; font-size: 13px; color: var(--ink-2); }
+.board-bar input[type="search"] { width: 240px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font: inherit; font-size: 14px; color: var(--ink); }
+.board-bar input[type="checkbox"] { accent-color: var(--accent); vertical-align: -2px; }
+.board-bar .hint { margin-left: auto; }
+
+#board { overflow-x: auto; }
+.board-head, .lane { display: grid; gap: 8px; min-width: min-content; }
+.board-head { margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.board-head > div { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 10px; border-radius: 10px; background: var(--surface); }
+.board-head span:not(.dot) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.board-head b { margin-left: auto; color: var(--ink-2); }
+.board-head .dot { flex: none; margin: 0; }
+.board-head > .empty { justify-content: center; gap: 4px; padding: 6px 2px; }
+.board-head > .empty span:not(.dot) { display: none; }
+.board-head > .empty b { margin: 0; }
+.column { min-width: 0; min-height: 48px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.column.over { outline: 2px dashed var(--accent); outline-offset: -2px; }
+.stack-of { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.column.empty .stack-of { padding: 0; }
+#board:not(.grouped) .stack-of { max-height: calc(100vh - 210px); min-height: 200px; overflow-y: auto; }
+#board h3 { margin: 14px 0 6px; font-size: 14px; }
+#board h3 span { font-size: 13px; }
+#board h3 button { padding: 2px 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; }
+#board h3 button:hover bdi { color: var(--accent); }
+#board h3 .arrow { display: inline-block; width: 18px; text-align: left; color: var(--ink-2); }
+#board .more { padding: 4px; font-weight: 600; text-align: center; }
+
+.task { flex: none; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px; line-height: 1.4; cursor: grab; }
+.task:hover { border-color: var(--accent); }
+.task p { display: -webkit-box; overflow: hidden; margin: 6px 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.task .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.task .line a { white-space: nowrap; font-weight: 600; }
+.task .type, .task .urgent { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--ink-2); }
+.task .type.bug, .task .urgent { color: var(--alert); }
+.task .urgent { flex: none; margin-left: auto; font-weight: 600; }
+.task .foot { color: var(--ink-2); font-size: 12px; }
+.task .foot bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task .warn { margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--alert); cursor: pointer; }
+.task .days { margin-left: auto; }
+.task .warn + .days { margin-left: 0; }
+.task .days.late { color: var(--alert); font-weight: 600; }
+
+#card-summary { margin: 0 0 14px; }
+#card label { font-size: 14px; }
+#card select { display: block; width: 100%; max-width: none; margin: 4px 0 0; }
+#card p a { font-size: 14px; }
