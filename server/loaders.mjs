@@ -108,17 +108,44 @@ export async function loadHistory(keys) {
   }));
 }
 
-// The status moves Jira offers. A move with a required field has to be made in Jira itself.
-export const movesFrom = (transitions) => transitions.map(({ id, name, to, fields = {} }) => ({
-  id,
-  name,
-  to: to.name,
-  needsFields: Object.values(fields).some((f) => f.required && !f.hasDefaultValue),
-}));
+// The status moves Jira offers. A move with a required field has to be made in Jira itself, except
+// when the only one is Resolution: then its choices come along, to be picked here.
+export const movesFrom = (transitions) => transitions.map(({ id, name, to, fields = {} }) => {
+  const required = Object.entries(fields).filter(([, f]) => f.required && !f.hasDefaultValue);
+  const choices = required.length === 1 && required[0][0] === 'resolution' ? required[0][1].allowedValues : null;
+  // Jira can insist on a fix version without marking it as required, so offer it with such a move.
+  const versions = choices && fields.fixVersions?.allowedValues?.filter((v) => !v.archived);
+  const named = (list) => list.map((c) => ({ id: c.id, name: c.name }));
+  return {
+    id,
+    name,
+    to: to.name,
+    needsFields: required.length > 0,
+    ...(choices?.length ? { resolutions: named(choices) } : {}),
+    ...(versions?.length ? { versions: named(versions).reverse() } : {}),
+  };
+});
 
-export async function loadMoves(key) {
-  const { transitions } = await jira(`/rest/api/2/issue/${key}/transitions?expand=transitions.fields`);
-  return movesFrom(transitions);
+// The moves for each of up to 100 issues. Two issues of the same type and status can be offered
+// different moves, so each is asked about, all in one search. The search leaves out what a move
+// requires; that belongs to the move, so one issue offering it is read to find out.
+export async function loadMoves(keys) {
+  const jql = encodeURIComponent(`key in (${keys.join(',')})`);
+  const { issues } = await jira(`/rest/api/2/search?jql=${jql}&fields=issuetype,fixVersions&expand=transitions&maxResults=100`);
+
+  const known = new Map(); // "type|move id": the move with its fields
+  const result = {};
+  for (const { key, fields, transitions = [] } of issues) {
+    const named = (t) => `${fields.issuetype.name}|${t.id}`;
+    if (transitions.some((t) => !known.has(named(t)))) {
+      const full = await jira(`/rest/api/2/issue/${key}/transitions?expand=transitions.fields`);
+      for (const t of full.transitions) known.set(named(t), t);
+    }
+    result[key] = movesFrom(transitions.map((t) => known.get(named(t)) ?? t));
+    // An issue that has a fix version keeps it, so none is asked for.
+    if (fields.fixVersions?.length) for (const move of result[key]) delete move.versions;
+  }
+  return result;
 }
 
 // For each issue in the sprint: since when it has had its status, the status moves it made,

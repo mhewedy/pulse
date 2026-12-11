@@ -18,3 +18,13 @@ export async function put(path, value) {
   if (!res.ok) throw new Error(body.error);
   return body;
 }
+
+// What Jira lets each of these issues do from the status they are in: { key: moves }.
+export async function movesFor(list, status) {
+  const all = {};
+  for (let n = 0; n < list.length; n += 100) {
+    const keys = list.slice(n, n + 100).map((i) => i.key).join(',');
+    Object.assign(all, (await get(`/api/moves/${keys}?status=${encodeURIComponent(status)}`)).data);
+  }
+  return all;
+}

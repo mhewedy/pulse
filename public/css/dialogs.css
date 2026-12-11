@@ -1,4 +1,13 @@
-dialog { width: min(440px, 92vw); padding: 24px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+dialog { width: min(440px, 92vw); padding: 24px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 48px rgba(16, 22, 34, .22); }
+/* Every popup: a plain title, one filled button, and the buttons set off below. */
+dialog h2 { margin: 0 0 14px; font-size: 18px; letter-spacing: 0; text-transform: none; color: var(--ink); }
+dialog .actions { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+dialog .actions button { padding: 7px 18px; }
+dialog button.primary { font-weight: 600; white-space: nowrap; color: var(--surface); background: var(--accent); border-color: var(--accent); }
+dialog button:disabled { opacity: .5; cursor: default; }
+dialog button.done:disabled { opacity: 1; font-weight: 600; white-space: nowrap; color: var(--s4); background: none; border-color: transparent; }
+dialog input[type="checkbox"], dialog input[type="radio"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+dialog input:disabled { cursor: default; }
 dialog::backdrop { background: rgba(16, 22, 34, .4); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 16px; }
 dt { color: var(--ink-2); }
@@ -8,11 +17,22 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 .actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
 #person-error, #features-error { margin-right: auto; color: var(--s0); }
 #suggest { width: min(900px, 94vw); }
+#suggest-status { margin: 0 0 12px; font-size: 13px; }
 #drop { width: min(760px, 94vw); }
-#drop .scroll { max-height: 50vh; overflow: auto; margin-bottom: 12px; }
-#drop td { padding: 6px; text-align: left; vertical-align: top; font-size: 14px; }
+#drop-change { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 14px; font-size: 14px; }
+#drop .change { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#drop .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px; background: var(--tint); font-weight: 600; }
+#drop-warn { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--s1); border-radius: 6px; background: var(--plane); font-size: 13px; }
+#drop-status { margin: 0 0 12px; font-size: 13px; }
+#drop input[type="checkbox"] { margin-top: 2px; }
+#drop tr.off td { opacity: .6; }
+#drop td.ok { color: var(--s4); font-weight: 600; }
+#drop td.bad { color: var(--alert); }
+#drop .actions { margin-top: 0; }
+#drop .scroll { max-height: 45vh; overflow: auto; margin-bottom: 4px; }
+#drop td { padding: 10px 8px; text-align: left; vertical-align: top; font-size: 14px; }
 #drop td:nth-child(2) { white-space: nowrap; }
-#drop-go:disabled { opacity: .5; cursor: default; }
+#drop tbody tr:last-child td { border-bottom: 0; }
 /* Dragging in the table: the number can be picked up, and the cell under it is outlined. */
 #matrix td button[draggable="true"] { cursor: grab; }
 #matrix td.over { outline: 2px dashed var(--accent); outline-offset: -3px; background: var(--tint); opacity: 1; }
@@ -24,6 +44,24 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 #setup .hint { font-size: 13px; }
 #setup-error { color: var(--alert); }
 #setup-error:empty { display: none; }
-#suggest label { display: flex; gap: 6px; align-items: center; margin: 0; color: var(--ink); white-space: nowrap; }
-#suggest select { margin-left: 0; max-width: 240px; }
-#suggest td, #suggest th { text-align: left; padding: 8px; vertical-align: top; }
+#suggest label { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; color: var(--ink); white-space: nowrap; }
+#suggest select { margin-left: 0; width: 100%; min-width: 170px; max-width: 240px; }
+#suggest td, #suggest th { text-align: left; padding: 12px 8px; vertical-align: top; font-size: 14px; }
+#suggest th { padding: 6px 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); background: var(--plane); }
+#suggest tbody tr:hover { background: none; }
+#suggest tbody tr:last-child td { border-bottom: 0; }
+#suggest td:last-child { text-align: right; }
+/* The two choices share a row, and wrap only where there is no room. */
+#drop-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
+#drop-fields:has(> label:not([hidden])) { margin-bottom: 8px; padding: 12px 14px; border-radius: 10px; background: var(--plane); }
+#drop-fields > label { margin: 0; }
+#drop-resolution-label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+#drop-resolution-label[hidden] { display: none; }
+#drop-resolution-hint { color: var(--alert); }
+#drop-version-label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+#drop-version-label[hidden] { display: none; }
+/* Tagging a person, and naming features. */
+#person dl { padding: 12px 14px; border-radius: 10px; background: var(--plane); font-size: 14px; }
+#person label, #features-edit label { font-size: 14px; }
+#person label select { display: block; width: 100%; max-width: none; margin: 4px 0 0; }
+#features-edit > p { margin: 0 0 12px; font-size: 13px; }

@@ -18,13 +18,8 @@ export async function handle(req, res) {
       if (req.method === 'PUT') return await putSettings(req, res);
       if (req.method === 'GET') return json(res, 200, connectionStatus());
     }
-    const change =pathname.match(/^\/api\/issue\/([A-Z][A-Z0-9_]*-\d+)\/(status|moves)$/);
-    if (req.method === 'PUT' && change?.[2] === 'status') return await moveIssue(req, res, change[1]);
-    if (req.method === 'GET' && change?.[2] === 'moves') {
-      // Issues of one type in one status share a workflow, so one answer serves them all.
-      const shared = `moves ${change[1].split('-')[0]} ${searchParams.get('type')} ${searchParams.get('status')}`;
-      return json(res, 200, await cached(shared, 600_000, () => loadMoves(change[1])));
-    }
+    const move = pathname.match(/^\/api\/issue\/([A-Z][A-Z0-9_]*-\d+)\/status$/);
+    if (req.method === 'PUT' && move) return await moveIssue(req, res, move[1]);
     const person = pathname.match(/^\/api\/(people|user)\/([^/]{1,200})$/);
     const username = person && decodeURIComponent(person[2]);
     if (req.method === 'PUT' && person?.[1] === 'people') return await putPerson(req, res, username);
@@ -36,6 +31,12 @@ export async function handle(req, res) {
     if (features && req.method === 'PUT') return await putFeatures(req, res, features[1]);
     if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
     if (features) return json(res, 200, { data: readSetting(`features ${features[1]}`) });
+
+    const moves = pathname.match(/^\/api\/moves\/([A-Z][A-Z0-9_]*-\d+(?:,[A-Z][A-Z0-9_]*-\d+){0,99})$/);
+    if (moves) {
+      // The status the page believes they are in is part of the key, so a moved issue is read again.
+      return json(res, 200, await cached(`moves ${searchParams.get('status')} ${moves[1]}`, 60_000, () => loadMoves(moves[1].split(','))));
+    }
 
     const history = pathname.match(/^\/api\/history\/([A-Z][A-Z0-9_]*-\d+(?:,[A-Z][A-Z0-9_]*-\d+){0,99})$/);
     if (history) {

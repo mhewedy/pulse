@@ -1,6 +1,6 @@
 // The ⚠ popup: fix an issue by reassigning it or moving its status.
 import { $, el } from './dom.js';
-import { get, put } from './api.js';
+import { get, put, movesFor } from './api.js';
 import { ORDER, FORBIDDEN, breaksRule, behindSubtasks, flagged } from './rules.js';
 import { issues, members, tags, render } from './state.js';
 
@@ -87,7 +87,6 @@ export async function openSuggestion(who, status) {
   $('suggest').showModal();
 
   const history = {};
-  const movesByType = new Map();
   const problems = [];
   try {
     for (let n = 0; n < list.length; n += 100) {
@@ -97,15 +96,11 @@ export async function openSuggestion(who, status) {
   } catch (e) {
     problems.push(`History unavailable. ${e.message}`);
   }
-  for (const issue of list) {
-    if (movesByType.has(issue.type)) continue;
-    try {
-      const query = new URLSearchParams({ type: issue.type, status });
-      movesByType.set(issue.type, (await get(`/api/issue/${issue.key}/moves?${query}`)).data);
-    } catch (e) {
-      movesByType.set(issue.type, []);
-      problems.push(`Status moves unavailable. ${e.message}`);
-    }
+  let moves = {};
+  try {
+    moves = await movesFor(list, status);
+  } catch (e) {
+    problems.push(`Status moves unavailable. ${e.message}`);
   }
   if (request !== suggestion) return;
 
@@ -115,7 +110,7 @@ export async function openSuggestion(who, status) {
   $('suggest-status').textContent = [...problems, 'Nothing changes until you press the button. Each press changes that one issue in Jira.'].join(' ');
   $('suggest-list').replaceChildren(
     el('thead', {}, el('tr', {}, ...['Issue', 'Summary', 'Do', 'To', 'Why', ''].map((h) => el('th', {}, h)))),
-    el('tbody', {}, ...list.map((issue) => row(issue, suggested.get(issue.key), people, movesByType.get(issue.type), history[issue.key]))));
+    el('tbody', {}, ...list.map((issue) => row(issue, suggested.get(issue.key), people, moves[issue.key] ?? [], history[issue.key]))));
 }
 
 function row(issue, assignee, people, moves, past) {
@@ -175,7 +170,7 @@ function row(issue, assignee, people, moves, past) {
 
 function applyButton(issue, action, choice, people, moves, controls) {
   const verb = action === 'assign' ? 'Assign' : 'Move';
-  const button = el('button', { type: 'button', className: 'plain' }, verb);
+  const button = el('button', { type: 'button', className: 'plain primary' }, verb);
   const failed = el('div', { role: 'alert', style: 'color:var(--s0)' });
   const lock = (locked) => { for (const control of [button, ...controls]) control.disabled = locked; };
   button.onclick = async () => {
@@ -194,6 +189,7 @@ function applyButton(issue, action, choice, people, moves, controls) {
         await put(`/api/issue/${issue.key}/status`, { from: issue.status, id: value });
         Object.assign(current() ?? {}, { status: moves.find((m) => m.id === value).to });
       }
+      button.className = 'plain done';
       button.textContent = action === 'assign' ? 'Assigned ✓' : 'Moved ✓';
       render();
     } catch (e) {

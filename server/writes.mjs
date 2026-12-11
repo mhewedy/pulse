@@ -5,9 +5,11 @@ import { movesFrom } from './loaders.mjs';
 import { ROLES, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from './db.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
 
-async function refused(res, reply) {
+// Jira reports a problem with a field under the field's id, so name the field in the message.
+async function refused(res, reply, fields = {}) {
   const detail = await reply.json().catch(() => ({}));
-  const reason = [...(detail.errorMessages ?? []), ...Object.values(detail.errors ?? {})].join(' ');
+  const byField = Object.entries(detail.errors ?? {}).map(([id, text]) => `${fields[id]?.name ?? id}: ${text}`);
+  const reason = [...(detail.errorMessages ?? []), ...byField].join(' ');
   const fallback = reply.status === 429 ? 'Rate limit reached; try again in a minute.' : `Jira returned ${reply.status}.`;
   json(res, 502, { error: reason || fallback });
 }
@@ -51,21 +53,31 @@ export async function putSettings(req, res) {
 
 export async function moveIssue(req, res, key) {
   if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
-  const { from, id } = (await readJson(req).catch(() => null)) ?? {};
+  const { from, id, resolution, fixVersion } = (await readJson(req).catch(() => null)) ?? {};
   if (typeof from !== 'string' || typeof id !== 'string') return json(res, 400, { error: 'Invalid request' });
 
   // Read the issue as it is now, so a move is never made from out-of-date information.
-  const issue = await jira(`/rest/api/2/issue/${key}?fields=status&expand=transitions.fields`);
+  const issue = await jira(`/rest/api/2/issue/${key}?fields=status,fixVersions&expand=transitions.fields`);
   if (issue.fields.status.name !== from) {
     forgetIssues();
     return json(res, 409, { error: `It is now in ${issue.fields.status.name}, not ${from}. Nothing was changed.` });
   }
   const move = movesFrom(issue.transitions ?? []).find((m) => m.id === id);
   if (!move) return json(res, 409, { error: `Jira no longer allows that move from ${from}. Nothing was changed.` });
-  if (move.needsFields) return json(res, 409, { error: 'This move needs more details. Make it in Jira.' });
+  if (move.needsFields && !move.resolutions) return json(res, 409, { error: 'This move needs more details. Make it in Jira.' });
+  if (move.resolutions && !move.resolutions.some((r) => r.id === resolution)) {
+    return json(res, 409, { error: 'Pick a resolution Jira offers for this move. Nothing was changed.' });
+  }
 
-  const reply = await write('POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: move.id } });
-  if (!reply.ok) return refused(res, reply);
+  const version = fixVersion && !issue.fields.fixVersions?.length ? fixVersion : null;
+  if (version && !move.versions?.some((v) => v.id === version)) {
+    return json(res, 409, { error: 'Pick a fix version Jira offers for this move. Nothing was changed.' });
+  }
+  const fields = move.resolutions
+    ? { resolution: { id: resolution }, ...(version ? { fixVersions: [{ id: version }] } : {}) }
+    : undefined;
+  const reply = await write('POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: move.id }, fields });
+  if (!reply.ok) return refused(res, reply, issue.transitions.find((t) => t.id === move.id).fields);
   console.log(`Moved ${key} from ${from} to ${move.to}`);
   forgetIssues();
   json(res, 200, { ok: true });

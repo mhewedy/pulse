@@ -94,17 +94,22 @@
   <h2 id="suggest-title"></h2>
   <p class="muted" id="suggest-status" role="status"></p>
   <div class="scroll"><table id="suggest-list"></table></div>
-  <div class="actions" style="margin-top:12px"><button type="button" class="plain" id="suggest-close">Close</button></div>
+  <div class="actions"><button type="button" class="plain" id="suggest-close">Close</button></div>
 </dialog>
 
 <dialog id="drop" aria-labelledby="drop-title">
   <h2 id="drop-title"></h2>
-  <p id="drop-change"></p>
+  <div id="drop-change"></div>
+  <p id="drop-warn" hidden></p>
   <p class="muted" id="drop-status" role="status"></p>
+  <div id="drop-fields">
+    <label id="drop-resolution-label" hidden>Resolution <select id="drop-resolution"></select> <span id="drop-resolution-hint" role="status"></span></label>
+    <label id="drop-version-label" title="For issues without one; Jira may refuse the move otherwise" hidden>Fix version <select id="drop-version"></select></label>
+  </div>
   <div class="scroll"><table id="drop-list"></table></div>
   <div class="actions">
     <button type="button" class="plain" id="drop-close">Cancel</button>
-    <button type="button" class="plain" id="drop-go"></button>
+    <button type="button" class="plain primary" id="drop-go"></button>
   </div>
 </dialog>
 
@@ -116,7 +121,7 @@
     <div class="actions">
       <span id="features-error" role="alert"></span>
       <button type="button" class="plain" id="features-cancel">Cancel</button>
-      <button type="submit" class="plain">Save</button>
+      <button type="submit" class="plain primary">Save</button>
     </div>
   </form>
 </dialog>
@@ -136,7 +141,7 @@
     <div class="actions">
       <span id="person-error" role="alert"></span>
       <button type="button" class="plain" id="person-cancel">Cancel</button>
-      <button type="submit" class="plain">Save</button>
+      <button type="submit" class="plain primary">Save</button>
     </div>
   </form>
 </dialog>
