@@ -6,7 +6,9 @@ import { WEEKEND } from './rules.js';
 import { sprints } from './state.js';
 import { infoButton } from './info.js';
 
-let shown = null; // { project, stats, error }
+let shown = null; // { project, stats, error, allSprints }
+
+const FIRST_SPRINTS = 10;
 
 const DAY = 86_400_000;
 const day = (time) => new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -145,20 +147,26 @@ function calendar(days, first) {
 const fact = (label, value, detail, tone = '') => el('div', { className: 'card fact-card' },
   el('span', { className: 'muted' }, label), el('b', { className: tone }, value), el('span', { className: 'muted' }, detail));
 
-// Every sprint on the project's boards, newest first.
+// Every sprint on the project's boards, newest first; the older ones wait behind "more".
 function sprintList(stats) {
   const date = (value) => (value ? day(Date.parse(value)) : '–');
-  const rows = [...sprints].reverse().map((s) => {
+  const listed = [...sprints].reverse();
+  const hidden = listed.length - FIRST_SPRINTS;
+  const rows = (shown.allSprints ? listed : listed.slice(0, FIRST_SPRINTS)).map((s) => {
     const counted = stats.sprints[s.id];
     return [
       s.name, s.state === 'future' ? 'not started' : s.state, date(s.startDate), date(s.endDate), number(counted?.issues ?? 0),
       counted ? `${counted.finished} (${Math.round((counted.finished / counted.issues) * 100)}%)` : '–',
     ];
   });
-  return el('section', { className: 'card sprints' }, el('h2', {}, 'Sprints', infoButton('sprints')),
+  return el('section', { className: 'card sprints' }, el('h2', {}, `Sprints (${number(sprints.length)})`, infoButton('sprints')),
     el('div', { className: 'scroll' }, el('table', {},
       el('thead', {}, el('tr', {}, ...['Sprint', 'State', 'Start', 'End', 'Issues', 'Finished'].map((h) => el('th', {}, h)))),
-      el('tbody', {}, ...rows.map((cells) => el('tr', {}, ...cells.map((c) => el('td', {}, c))))))));
+      el('tbody', {}, ...rows.map((cells) => el('tr', {}, ...cells.map((c) => el('td', {}, c))))))),
+    ...(hidden > 0 ? [el('button', {
+      type: 'button', className: 'link', textContent: shown.allSprints ? 'Show less' : `${number(hidden)} more`,
+      onclick: () => { shown.allSprints = !shown.allSprints; renderProject(); },
+    })] : []));
 }
 
 export function renderProject() {
