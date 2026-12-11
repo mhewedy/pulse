@@ -15,7 +15,8 @@ export async function put(path, value) {
     body: JSON.stringify(value),
   });
   const body = await res.json();
-  if (!res.ok) throw new Error(body.error);
+  // "ask" lists the fields Jira wants filled in before it will do this.
+  if (!res.ok) throw Object.assign(new Error(body.error), { ask: body.ask });
   return body;
 }
 

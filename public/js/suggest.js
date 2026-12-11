@@ -3,6 +3,7 @@ import { $, el } from './dom.js';
 import { get, put, movesFor } from './api.js';
 import { ORDER, FORBIDDEN, breaksRule, behindSubtasks, flagged } from './rules.js';
 import { issues, members, tags, render } from './state.js';
+import { openDrop } from './drag.js';
 
 // Tagged people with a role, with how many unfinished issues each holds in this sprint.
 function candidates(role) {
@@ -196,6 +197,12 @@ function applyButton(issue, action, choice, people, moves, controls) {
       lock(false);
       button.textContent = verb;
       failed.textContent = e.message;
+      // Jira wants something filled in: the move box asks for it.
+      if (action === 'move' && e.ask?.length) {
+        $('suggest').close();
+        const from = { who: issue.assignee, id: issue.assigneeId ?? null, status: issue.status };
+        openDrop({ ...from, keys: [issue.key] }, { ...from, status: moves.find((m) => m.id === value).to }, e);
+      }
     }
   };
   return el('span', {}, button, failed);

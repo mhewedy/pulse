@@ -45,7 +45,8 @@ let opened = 0;
 let running = false;
 let stop = false;
 
-export async function openDrop(from, to) {
+// "refusal" is Jira's answer to an earlier try, whose fields are then asked for straight away.
+export async function openDrop(from, to, refusal) {
   if (running) return;
   const request = ++opened;
   const moving = from.status !== to.status;
@@ -67,6 +68,8 @@ export async function openDrop(from, to) {
   $('drop-list').replaceChildren();
   $('drop-resolution-label').hidden = true;
   $('drop-version-label').hidden = true;
+  $('drop-extra').replaceChildren();
+  extra.clear();
   $('drop-go').hidden = true;
   $('drop-close').textContent = 'Cancel';
   $('drop').showModal();
@@ -92,11 +95,10 @@ export async function openDrop(from, to) {
   let free = MOST;
   const rows = list.map((issue) => {
     const leading = moving ? (moves[issue.key] ?? []).filter((m) => m.to === to.status) : [];
-    // Moves needing nothing come first; failing that, those that only need a resolution picked.
+    // Moves needing nothing come first. What the others need is asked for when Jira is tried.
     const plain = leading.filter((m) => !m.needsFields);
-    const usable = plain.length ? plain : leading.filter((m) => m.resolutions);
-    const blocked = !moving || usable.length ? ''
-      : leading.length ? 'needs more details: move it in Jira' : `Jira doesn't allow this move`;
+    const usable = plain.length ? plain : leading;
+    const blocked = !moving || usable.length ? '' : `Jira doesn't allow this move`;
     const box = el('input', { type: 'checkbox', disabled: Boolean(blocked), checked: !blocked && free > 0, ariaLabel: issue.key });
     if (box.checked) free--;
     // Jira sometimes offers two moves to the same status, which differ by name.
@@ -128,15 +130,16 @@ export async function openDrop(from, to) {
     // A greyed-out button says nothing by itself, so say what it is waiting for.
     $('drop-resolution-hint').textContent = resolution.value ? '' : `Pick one to enable ${verb}.`;
     const count = chosen().length;
-    for (const r of rows) r.box.disabled = Boolean(r.blocked) || (!r.box.checked && count >= MOST);
+    for (const r of rows) r.box.disabled = Boolean(r.blocked) || r.done || (!r.box.checked && count >= MOST);
     $('drop-go').textContent = `${verb} ${count}`;
-    $('drop-go').disabled = !count || (wanted && !resolution.value);
+    $('drop-go').disabled = !count || (wanted && !resolution.value) || [...extra.values()].some((input) => !input.value.trim());
   };
   for (const r of rows) {
     r.box.onchange = update;
     if (r.how) r.how.onchange = update;
   }
   resolution.onchange = update;
+  $('drop-extra').oninput = update;
 
   const movable = rows.filter((r) => !r.blocked).length;
   $('drop-warn').hidden = !FORBIDDEN[role]?.includes(to.status);
@@ -150,8 +153,43 @@ export async function openDrop(from, to) {
     el('td', { dir: 'auto' }, r.issue.summary),
     r.note))));
   $('drop-go').hidden = !movable;
+  // After a refusal: show what Jira wants, and let the refused ones be tried again.
+  const tryAgain = (refusedRows, asks) => {
+    showAsks(asks);
+    for (const r of rows) r.box.checked = refusedRows.includes(r);
+    resolution.disabled = false;
+    version.disabled = false;
+    $('drop-go').hidden = false;
+    update();
+    $('drop-extra').querySelector('input, select')?.focus();
+  };
+  const go = () => run(chosen(), rows, { from, to, moving, assigning }).then(({ refusedRows, asks }) => {
+    if (asks.length && request === opened && $('drop').open) tryAgain(refusedRows, asks);
+  });
   update();
-  $('drop-go').onclick = () => run(chosen(), rows, { from, to, moving, assigning });
+  $('drop-go').onclick = go;
+  if (refusal) {
+    for (const r of rows) r.note.textContent = refusal.message;
+    tryAgain(rows, refusal.ask);
+  }
+}
+
+const extra = new Map(); // field id: the input for a value Jira asked for
+
+// Adds an input for each field not asked for yet; what was typed stays.
+function showAsks(asks) {
+  for (const ask of asks) {
+    // These two already have their own pickers when the move is known to take them.
+    if ((ask.id === 'resolution' && !$('drop-resolution-label').hidden) || extra.has(ask.id)) continue;
+    const input = ask.choices
+      ? el('select', {}, el('option', { value: '' }, 'Choose…'), ...ask.choices.map((c) => el('option', { value: c.id }, c.name)))
+      : el('input', {
+        type: ask.kind === 'number' || ask.kind === 'date' ? ask.kind : 'text',
+        placeholder: ask.kind === 'estimate' ? 'e.g. 2d or 4h' : '',
+      });
+    extra.set(ask.id, input);
+    $('drop-extra').append(el('label', {}, ask.name, input));
+  }
 }
 
 async function run(chosen, rows, { from, to, moving, assigning }) {
@@ -164,6 +202,10 @@ async function run(chosen, rows, { from, to, moving, assigning }) {
   const resolution = $('drop-resolution').value;
   $('drop-version').disabled = true;
   const fixVersion = $('drop-version').value || undefined;
+  const values = Object.fromEntries([...extra].map(([id, input]) => [id, input.value]));
+  for (const input of extra.values()) input.disabled = true;
+  const refusedRows = [];
+  const asks = [];
   const moves = new Map(chosen.map((r) => [r, r.move()]));
   for (const r of chosen) r.note.replaceChildren('waiting');
 
@@ -172,6 +214,7 @@ async function run(chosen, rows, { from, to, moving, assigning }) {
       r.note.textContent = 'not changed';
       continue;
     }
+    r.note.className = 'muted';
     r.note.textContent = 'working…';
     const current = () => issues.find((i) => i.key === r.issue.key) ?? {};
     let moved = false;
@@ -181,6 +224,7 @@ async function run(chosen, rows, { from, to, moving, assigning }) {
         const { id, resolutions, versions } = moves.get(r);
         await put(`/api/issue/${r.issue.key}/status`, {
           from: from.status, id, resolution: resolutions ? resolution : undefined, fixVersion: versions ? fixVersion : undefined,
+          extra: values,
         });
         moved = true;
         Object.assign(current(), { status: to.status });
@@ -191,15 +235,23 @@ async function run(chosen, rows, { from, to, moving, assigning }) {
       }
       r.note.className = 'ok';
       r.note.textContent = 'done ✓';
+      r.done = true;
+      r.box.checked = false;
     } catch (e) {
       r.note.className = 'bad';
       r.note.textContent = moved ? `Moved, but not reassigned: ${e.message}` : e.message;
+      if (!moved && e.ask?.length) {
+        refusedRows.push(r);
+        asks.push(...e.ask);
+      }
     }
     render();
   }
   running = false;
+  for (const input of extra.values()) input.disabled = false;
   $('drop-go').hidden = true;
   $('drop-close').textContent = 'Close';
+  return { refusedRows, asks: stop ? [] : asks };
 }
 
 $('drop-close').onclick = () => {
