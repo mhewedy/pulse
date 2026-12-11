@@ -59,3 +59,7 @@
 #send .scroll { max-height: 50vh; overflow: auto; }
 #send td { padding: 8px; text-align: left; vertical-align: top; font-size: 14px; }
 #send td:first-child, #send td:last-child { white-space: nowrap; }
+
+/* The Team tab holds the table alone; its warnings are counted on the tab. */
+#view-team > section:first-child { margin-top: 0; }
+#team-warn { margin-left: 4px; font-size: 12px; font-weight: 600; color: var(--alert); }

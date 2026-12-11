@@ -22,6 +22,7 @@
     <nav class="views" aria-label="View">
       <button type="button" data-view="overview">Overview</button>
       <button type="button" data-view="board">Board</button>
+      <button type="button" data-view="team">Team <span id="team-warn" hidden></span></button>
     </nav>
     <div class="filters">
       <label>Project <select id="project" disabled></select></label>
@@ -76,6 +77,8 @@
       <div class="card" id="stuck"></div>
       <div class="card" id="back"></div>
     </div>
+   </div>
+   <div id="view-team" hidden>
     <section class="card">
       <div class="head">
         <h2 data-info="matrix">Assignee × status</h2>
@@ -85,6 +88,7 @@
       </div>
       <div class="scroll"><table id="matrix"></table></div>
     </section>
+   </div>
     <section class="card" id="detail" hidden>
       <header>
         <h2 id="detail-title"></h2>
@@ -92,7 +96,6 @@
       </header>
       <div class="scroll"><table class="issues" id="issues"></table></div>
     </section>
-   </div>
    <div id="view-board" hidden>
     <div class="board-bar">
       <input id="board-search" type="search" placeholder="Search key or title" aria-label="Search key or title">

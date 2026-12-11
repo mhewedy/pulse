@@ -42,7 +42,7 @@ async function loadTags() {
 const remember = (key, value) => { try { localStorage.setItem(`dashboard.${key}`, value); } catch {} };
 const recall = (key) => { try { return localStorage.getItem(`dashboard.${key}`); } catch { return null; } };
 
-// The two ways of looking at a sprint share the pickers and the data.
+// The ways of looking at a sprint share the pickers and the data.
 function showView(name) {
   for (const button of document.querySelectorAll('.views button')) {
     const on = button.dataset.view === name;
@@ -55,9 +55,13 @@ for (const button of document.querySelectorAll('.views button')) {
     remember('view', button.dataset.view);
     setParams({ view: button.dataset.view });
     showView(button.dataset.view);
+    // A list opened on one view does not follow to the next.
+    setSelection(null);
+    if (issues.length) render();
   };
 }
-showView((param('view') ?? recall('view')) === 'board' ? 'board' : 'overview');
+const first = param('view') ?? recall('view');
+showView(['board', 'team'].includes(first) ? first : 'overview');
 
 function clearView(message) {
   latest++; // drops any answer still on its way for the previous choice

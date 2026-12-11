@@ -76,7 +76,7 @@ export async function openDrop(from, to, refusal) {
 
   // The server only assigns to people you have tagged.
   if (assigning && !role) {
-    $('drop-status').textContent = `Tag ${shortName(to.who)} as DEV or QA first: click their name in the Overview table.`;
+    $('drop-status').textContent = `Tag ${shortName(to.who)} as DEV or QA first: click their name on the Team tab.`;
     return;
   }
 

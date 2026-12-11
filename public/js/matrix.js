@@ -63,6 +63,12 @@ export function renderMatrix(statuses) {
   const isHidden = (who) => hiddenIds.has(idOf.get(who));
   renderHidden(people.filter(([who]) => isHidden(who)).map(([who, total]) => ({ id: idOf.get(who), name: who, total })));
 
+  // The tab says how many issues carry a ⚠ in the table, so it shows from the other views too.
+  const warnings = issues.filter((i) => !isHidden(i.assignee) && flagged(i)).length;
+  $('team-warn').hidden = !warnings;
+  $('team-warn').textContent = `⚠${warnings}`;
+  $('team-warn').title = `${warnings} issue${warnings === 1 ? '' : 's'} flagged in the table`;
+
   const miniBar = (who) => {
     const mine = issues.filter((i) => i.assignee === who);
     const parts = [['dev', 'Dev', 'var(--s1)'], ['qa', 'QA', 'var(--s3)'], ['done', 'Done', 'var(--s4)']]

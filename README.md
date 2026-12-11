@@ -42,6 +42,7 @@ Run these from this folder:
 ## Notes
 
 - The server listens on your machine only.
+- The top bar switches between **Overview** (how the sprint is doing), **Board** (each issue) and **Team** (who has what: the assignee table). The Team tab shows how many issues are flagged there.
 - The table lists everyone in the project's Contributor or Developers role, including those with nothing in the sprint.
 - The **Tasks** and **Bugs** columns count what each DEV person has had in the sprint, even if someone else has it now; tasks are anything but bugs. Click a number to list them.
 - The **i** beside each title says how that card or table is calculated. The wording is in `public/js/info.js`.
