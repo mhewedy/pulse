@@ -9,9 +9,10 @@ export async function loadProjects() {
 
 // People in the project's Contributor and Developers roles. Groups and "[X]" (left) accounts are skipped.
 export async function loadMembers(project) {
+  // Only a project's administrators may list it. For anyone else the list is just left out.
   const roles = await jira(`/rest/api/2/project/${project}/role`).catch((e) => {
     if (!e.denied) throw e;
-    throw new Error('Jira lets only this project’s administrators list it, so people without an issue are not shown.');
+    return {};
   });
   const members = new Map();
   for (const role of ['Contributor', 'Developers']) {
