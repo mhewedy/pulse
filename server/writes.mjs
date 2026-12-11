@@ -1,4 +1,4 @@
-// Requests that change something: an assignee or status in Jira, or the local database.
+// Requests that change something: an assignee, status or sprint in Jira, or the local database.
 import { jira, write, whoIs, forgetIssues, forgetAll } from './jira.mjs';
 import { saveConnection } from './settings.mjs';
 import { movesFrom } from './loaders.mjs';
@@ -93,6 +93,21 @@ export async function assignIssue(req, res, key) {
   const reply = await write('PUT', `/rest/api/2/issue/${key}/assignee`, { name: username });
   if (!reply.ok) return refused(res, reply);
   console.log(`Assigned ${key} to ${username}`);
+  forgetIssues();
+  json(res, 200, { ok: true });
+}
+
+// Into another sprint, or out of every sprint into the backlog. Jira takes 50 at a time.
+export async function moveToSprint(req, res) {
+  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
+  const { to, keys } = (await readJson(req).catch(() => null)) ?? {};
+  const wanted = Array.isArray(keys) && keys.length > 0 && keys.length <= 50
+    && keys.every((k) => typeof k === 'string' && /^[A-Z][A-Z0-9_]*-\d+$/.test(k));
+  if (!wanted || typeof to !== 'string' || !/^(backlog|\d{1,10})$/.test(to)) return json(res, 400, { error: 'Invalid request' });
+  const path = to === 'backlog' ? '/rest/agile/1.0/backlog/issue' : `/rest/agile/1.0/sprint/${to}/issue`;
+  const reply = await write('POST', path, { issues: keys });
+  if (!reply.ok) return refused(res, reply);
+  console.log(`Moved ${keys.join(', ')} to ${to === 'backlog' ? 'the backlog' : `sprint ${to}`}`);
   forgetIssues();
   json(res, 200, { ok: true });
 }

@@ -4,7 +4,7 @@ import { cached } from './jira.mjs';
 import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
-import { assignIssue, moveIssue, putFeatures, putHidden, putPerson, putSettings } from './writes.mjs';
+import { assignIssue, moveIssue, moveToSprint, putFeatures, putHidden, putPerson, putSettings } from './writes.mjs';
 import { connectionStatus } from './settings.mjs';
 import { serveFile, version } from './files.mjs';
 
@@ -20,6 +20,7 @@ export async function handle(req, res) {
     }
     const move = pathname.match(/^\/api\/issue\/([A-Z][A-Z0-9_]*-\d+)\/status$/);
     if (req.method === 'PUT' && move) return await moveIssue(req, res, move[1]);
+    if (req.method === 'PUT' && pathname === '/api/sprint-move') return await moveToSprint(req, res);
     const person = pathname.match(/^\/api\/(people|user)\/([^/]{1,200})$/);
     const username = person && decodeURIComponent(person[2]);
     if (req.method === 'PUT' && person?.[1] === 'people') return await putPerson(req, res, username);

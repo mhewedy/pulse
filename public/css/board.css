@@ -49,3 +49,13 @@
 #card label { font-size: 14px; }
 #card select { display: block; width: 100%; max-width: none; margin: 4px 0 0; }
 #card p a { font-size: 14px; }
+
+/* Planning: ticked cards, the bar that acts on them, and the box that confirms. */
+.task input { flex: none; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.task.ticked { border-color: var(--accent); background: var(--tint); }
+#view-board:has(#pick:not([hidden])) { padding-bottom: 56px; }
+#pick { position: fixed; z-index: 5; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 10px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 28px rgba(20, 24, 40, .22); font-size: 14px; white-space: nowrap; }
+#send { width: min(760px, 94vw); }
+#send .scroll { max-height: 50vh; overflow: auto; }
+#send td { padding: 8px; text-align: left; vertical-align: top; font-size: 14px; }
+#send td:first-child, #send td:last-child { white-space: nowrap; }

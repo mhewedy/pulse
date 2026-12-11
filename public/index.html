@@ -101,9 +101,16 @@
       <label><input type="checkbox" id="board-group"> Group by person</label>
       <span class="muted" id="board-count"></span>
       <button type="button" class="link" id="board-reset" hidden>Reset filters</button>
+      <button type="button" class="link" id="pick-all" hidden></button>
       <span class="muted hint">Drag a card to another status; click it to move or reassign</span>
     </div>
     <div id="board"></div>
+    <div id="pick" hidden>
+      <b id="pick-count"></b>
+      <label>Move to <select id="pick-to"></select></label>
+      <button type="button" class="plain" id="pick-go">Review move</button>
+      <button type="button" class="link" id="pick-clear">Clear</button>
+    </div>
    </div>
   </div>
 </main>
@@ -126,6 +133,16 @@
   <div class="actions">
     <button type="button" class="plain" id="card-close">Cancel</button>
     <button type="button" class="plain primary" id="card-go">Review change</button>
+  </div>
+</dialog>
+
+<dialog id="send" aria-labelledby="send-title">
+  <h2 id="send-title"></h2>
+  <p class="muted" id="send-status" role="status"></p>
+  <div class="scroll"><table id="send-list"></table></div>
+  <div class="actions">
+    <button type="button" class="plain" id="send-close">Cancel</button>
+    <button type="button" class="plain primary" id="send-go"></button>
   </div>
 </dialog>
 

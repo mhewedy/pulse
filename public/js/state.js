@@ -2,6 +2,7 @@
 import { $ } from './dom.js';
 
 export let issues = [];
+export let sprints = []; // the project's sprints
 export let members = []; // everyone in the project, whether or not they hold an issue
 export let tags = {}; // role and note by Jira username, from the local database
 export let hiddenIds = new Set(); // usernames hidden in this project
@@ -10,6 +11,7 @@ export let features = null; // this project's feature words, null until loaded
 export let selection = null; // { who, statuses, label, only }: the issue list that is open
 
 export const setIssues = (value) => { issues = value; };
+export const setSprints = (value) => { sprints = value; };
 export const setMembers = (value) => { members = value; };
 export const setTags = (value) => { tags = value; };
 export const setHiddenIds = (value) => { hiddenIds = value; };

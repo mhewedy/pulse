@@ -6,6 +6,7 @@ import { issues, members, tags, activity, render } from './state.js';
 import { draggable, droppable, openDrop } from './drag.js';
 import { openSuggestion } from './suggest.js';
 import { param, setParams } from './url.js';
+import { ticked, tick, renderPlanning } from './planning.js';
 
 const URGENT = /blocker|critical|high/i;
 // Grouped by person, a cell shows this many cards until "more" is pressed.
@@ -47,8 +48,8 @@ function fill(name, all, options) {
 function card(issue, since, showWho) {
   const days = since === undefined ? null : workDaysSince(since);
   const late = days > STUCK_AFTER && phaseOf(issue) !== 'done';
-  const box = el('article', { className: 'task', tabIndex: 0, title: `${issue.key}: ${issue.summary}` },
-    el('div', { className: 'line' }, link(issue),
+  const box = el('article', { className: ticked.has(issue.key) ? 'task ticked' : 'task', tabIndex: 0, title: `${issue.key}: ${issue.summary}` },
+    el('div', { className: 'line' }, ...tick(issue), link(issue),
       el('span', { className: issue.type === 'Bug' ? 'type bug' : 'type' }, issue.type),
       ...(URGENT.test(issue.priority) ? [el('span', { className: 'urgent' }, issue.priority)] : [])),
     el('p', { dir: 'auto' }, issue.summary),
@@ -59,7 +60,7 @@ function card(issue, since, showWho) {
         onclick: () => openSuggestion(issue.assignee, issue.status),
       }, '⚠')] : []),
       el('span', { className: late ? 'days late' : 'days', title: 'Working days in this status' }, days === null ? '' : `${days}d`)));
-  const open = (event) => { if (!event.target.closest('a, button')) openCard(issue); };
+  const open = (event) => { if (!event.target.closest('a, button, input')) openCard(issue); };
   box.onclick = open;
   box.onkeydown = (event) => { if (event.key === 'Enter') open(event); };
   draggable(box, { ...held(issue), keys: [issue.key] });
@@ -78,6 +79,8 @@ export function renderBoard(statuses) {
     && (!filters.type || i.type === filters.type)
     && (!words || `${i.key} ${i.summary}`.toLowerCase().includes(words)));
   $('board-count').textContent = shown.length === issues.length ? `${issues.length} issues` : `${shown.length} of ${issues.length} issues`;
+
+  renderPlanning(shown);
 
   const since = new Map((activity ?? []).map((a) => [a.key, a.since]));
   const inStatus = new Map(statuses.map((s) => [s, shown.filter((i) => i.status === s)

@@ -3,7 +3,7 @@ import { $, el, countBy, notice } from './dom.js';
 import { get } from './api.js';
 import { ORDER } from './rules.js';
 import { renderActivity } from './activity.js';
-import { issues, setIssues, setMembers, setTags, setHiddenIds, setSelection, setActivity, setFeatures, onRender, render } from './state.js';
+import { issues, sprints, setIssues, setSprints, setMembers, setTags, setHiddenIds, setSelection, setActivity, setFeatures, onRender, render } from './state.js';
 import { renderFeatures } from './features.js';
 import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
@@ -71,7 +71,6 @@ function clearView(message) {
 }
 
 // Jira gives a sprint dates when it is started, so one that was never started has none.
-let sprints = [];
 function showDates() {
   const sprint = sprints.find((s) => String(s.id) === $('sprint').value);
   const day = (date) => (date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '?');
@@ -127,7 +126,7 @@ async function loadSprints() {
   }).catch((e) => notice(`Team list unavailable. ${e.message}`));
   $('sprint').replaceChildren();
   $('sprint').disabled = true;
-  sprints = [];
+  setSprints([]);
   showDates();
   const request = latest;
   try {
@@ -145,7 +144,7 @@ async function loadSprints() {
     $('sprint').replaceChildren(...data.map((s) =>
       el('option', { value: s.id, selected: s === chosen }, s.state === 'future' ? s.name : `${s.name} (${s.state})`)));
     $('sprint').disabled = false;
-    sprints = data;
+    setSprints(data);
     setParams({ project, sprint: $('sprint').value });
     showDates();
     await load();
