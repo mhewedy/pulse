@@ -43,7 +43,7 @@ Run these from this folder:
 
 - The server listens on your machine only.
 - The top bar switches between **Overview** (how the sprint is doing), **Board** (each issue) and **Team** (who has what: the assignee table). The Team tab shows how many issues are flagged there.
-- **Project** shows the whole project over time in charts: a calendar of daily activity, issues created and finished, growth, bugs and tasks, and how many people were active, a table of sprints, and when it started, its busiest period and whether it is still active. By week, or by month once the project is over a year old. Nobody is named. Jira’s history is read at most every 6 hours.
+- **Project** shows the whole project over time in charts: a calendar of daily activity, issues created and finished, growth, bugs and tasks, and how many people were active, a table of sprints, and when it started, its busiest period and whether it is still active. By week, or by month once the project is over a year old. Nobody is named. Jira’s history is read at most every 6 hours; an older copy shows at once while it is read again.
 - The table lists everyone in the project's Contributor or Developers role, including those with nothing in the sprint.
 - The **Tasks** and **Bugs** columns count what each DEV person has had in the sprint, even if someone else has it now; tasks are anything but bugs. Click a number to list them.
 - The **i** beside each title says how that card or table is calculated. The wording is in `public/js/info.js`.
@@ -62,6 +62,7 @@ Run these from this folder:
 - **Needs attention** lists unfinished issues that have kept their status for more than 5 working days. The week is Sunday to Thursday; change `WEEKEND` and `STUCK_AFTER` in `public/js/rules.js`. Change history is cached for 5 minutes.
 - **Back with development** lists unfinished issues that came back from QA and are now in a Dev status or assigned to a developer. **status** counts moves from a QA status back to a Dev status; **team** counts hand-backs from a QA person to a developer who, or whose team mate, had passed it on before. Team counts need your DEV and QA tags.
 - Sprint data is cached for 60 seconds because Jira limits requests to about 6 a minute.
+- Jira's answers are also saved in `cache.db` beside the key (`%LOCALAPPDATA%\sprint-dashboard\`), so a restart does not start from nothing. It holds issue titles and names, is not synced with this folder, and can be deleted at any time.
 - No project is selected on first visit. The browser remembers your last project, and the last sprint you picked in each project.
 - Until you pick a sprint, it defaults to the one with "Current" in its name, otherwise the active one.
 - If this folder is synced, `people.db` goes with it. Each computer has its own key, so each asks for the token again and replaces the saved one.

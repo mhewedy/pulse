@@ -34,7 +34,7 @@ export async function handle(req, res) {
     if (features) return json(res, 200, { data: readSetting(`features ${features[1]}`) });
     const stats = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/stats$/);
     if (stats) {
-      return json(res, 200, await cached(`${stats[1]} overview`, 6 * 3_600_000, () => loadStats(stats[1])));
+      return json(res, 200, await cached(`${stats[1]} overview`, 6 * 3_600_000, () => loadStats(stats[1]), { behind: true }));
     }
 
     const moves = pathname.match(/^\/api\/moves\/([A-Z][A-Z0-9_]*-\d+(?:,[A-Z][A-Z0-9_]*-\d+){0,99})$/);

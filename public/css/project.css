@@ -44,3 +44,4 @@
 .calendar .l3, .shades .l3 { background: color-mix(in srgb, var(--accent) 76%, var(--surface)); }
 .calendar .l4, .shades .l4 { background: var(--accent); }
 .calendar i:hover { outline: 1px solid var(--ink); }
+#project-body .age { margin-bottom: -8px; font-size: 12px; text-align: right; }

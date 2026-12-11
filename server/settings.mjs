@@ -1,13 +1,12 @@
 // Where Jira is and the token for it, kept in the database with the token encrypted.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { LOCAL_DIR } from './config.mjs';
 import { readSetting, writeSetting } from './db.mjs';
 
 // The key stays outside this folder, so a copied or synced database cannot be read without it.
-const KEY_DIR = join(process.env.LOCALAPPDATA || join(homedir(), '.config'), 'sprint-dashboard');
-const KEY_FILE = join(KEY_DIR, 'key');
+const KEY_FILE = join(LOCAL_DIR, 'key');
 
 function newOrExistingKey() {
   try {
@@ -15,7 +14,7 @@ function newOrExistingKey() {
   } catch (e) {
     if (e.code !== 'ENOENT') throw e;
   }
-  mkdirSync(KEY_DIR, { recursive: true, mode: 0o700 });
+  mkdirSync(LOCAL_DIR, { recursive: true, mode: 0o700 });
   writeFileSync(KEY_FILE, randomBytes(32), { flag: 'wx', mode: 0o600 });
   return readFileSync(KEY_FILE);
 }

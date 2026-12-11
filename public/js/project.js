@@ -6,7 +6,7 @@ import { WEEKEND } from './rules.js';
 import { sprints } from './state.js';
 import { infoButton } from './info.js';
 
-let shown = null; // { project, stats, error, allSprints }
+let shown = null; // { project, stats, fetchedAt, error, refreshing, allSprints }
 
 const FIRST_SPRINTS = 10;
 
@@ -19,8 +19,15 @@ export function loadProject(project) {
   if (!project || shown) return;
   const mine = (shown = { project, stats: null, error: null });
   renderProject();
-  get(`/api/project/${project}/stats`).then(({ data }) => { mine.stats = data; },
-    (e) => { mine.error = e.message; }).then(() => { if (shown === mine) renderProject(); });
+  read(mine);
+}
+
+// An old copy comes back at once while the server reads Jira again, so ask once more shortly.
+function read(mine) {
+  get(`/api/project/${mine.project}/stats`).then(({ data, fetchedAt, error, refreshing }) => {
+    Object.assign(mine, { stats: data, fetchedAt, error, refreshing });
+    if (refreshing) setTimeout(() => { if (shown === mine) read(mine); }, 30_000);
+  }, (e) => { mine.error = e.message; }).then(() => { if (shown === mine) renderProject(); });
 }
 
 // Weeks (starting on the day after the weekend) while the project is young, months afterwards.
@@ -174,7 +181,7 @@ export function renderProject() {
   const { stats, error } = shown;
   const body = $('project-body');
   if (!stats?.total) {
-    body.replaceChildren(el('div', { className: 'card' }, error ?? (stats ? 'This project has no issues yet.' : 'Reading the project’s history from Jira… this takes about a minute the first time.')));
+    body.replaceChildren(el('div', { className: 'card' }, error ?? (stats ? 'This project has no issues yet.' : 'Reading the project’s history from Jira… this takes about a minute the first time. You can switch to another tab or project meanwhile; it carries on.')));
     return;
   }
 
@@ -213,7 +220,10 @@ export function renderProject() {
   const busiest = buckets.list.reduce((best, p) => (p.changes > best.changes ? p : best));
   const weeks = Math.max(1, Math.round((Date.now() - first) / (7 * DAY)));
 
+  const when = new Date(shown.fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const age = `History read from Jira ${day(shown.fetchedAt)}, ${when}${shown.refreshing ? ' · reading it again…' : error ? ` · ${error}` : ''}`;
   body.replaceChildren(
+    el('div', { className: 'muted age' }, age),
     el('div', { className: 'facts' },
       fact('Right now', state, `${number(recent)} changes in 4 weeks, ${share}% of its busiest`, tone),
       fact('Started', day(first), `${weeks} weeks ago · last change ${day(Date.parse(`${dates.at(-1)}T12:00`))}`),

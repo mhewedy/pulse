@@ -1,6 +1,7 @@
 // Calls to Jira, and the cache that keeps them within its rate limit.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { connection } from './settings.mjs';
+import { readSaved, save, savedKeys, forget, forgetSaved } from './store.mjs';
 
 function connected() {
   const found = connection();
@@ -48,37 +49,49 @@ export async function jira(path, attempt = 1, timeout = 30_000) {
   throw new Error(`Jira returned ${res.status}.`);
 }
 
-// Jira allows about 6 requests a minute, so every answer is cached and shared.
+// Jira allows about 6 requests a minute, so every answer is cached and shared, on disk too.
 const cache = new Map();
 
-export async function cached(key, ttl, load) {
-  const entry = cache.get(key) ?? {};
+// Which moves an issue allows are only good for a minute, so they are not worth saving.
+const passing = (key) => key.startsWith('moves ');
+
+// With behind, an old answer is returned at once (marked as refreshing) while a new one is read.
+export async function cached(key, ttl, load, { behind = false } = {}) {
+  const entry = cache.get(key) ?? (passing(key) ? {} : readSaved(key));
   cache.set(key, entry);
   if (Date.now() >= (entry.expires ?? 0)) {
     entry.pending ??= load()
       .then((data) => {
         Object.assign(entry, { data, error: null, fetchedAt: Date.now(), expires: Date.now() + ttl });
+        // Not if it was dropped while being read: that answer is already out of date.
+        if (cache.get(key) === entry && !passing(key)) save(key, entry);
       })
       .catch((e) => {
         console.error(`${key}: ${e.message}`);
         Object.assign(entry, { error: e.message, expires: Date.now() + 30_000 });
       })
       .finally(() => (entry.pending = null));
-    await entry.pending;
+    if (!(behind && entry.data)) await entry.pending;
   }
   if (!entry.data) throw new Error(entry.error);
-  return { data: entry.data, fetchedAt: entry.fetchedAt, error: entry.error };
+  return { data: entry.data, fetchedAt: entry.fetchedAt, error: entry.error, refreshing: Boolean(entry.pending) };
 }
 
 // Drops cached answers that a change in Jira has made old.
 export function forgetIssues() {
-  for (const name of cache.keys()) {
-    if (name.includes(' sprint ') || name.startsWith('history ') || name.startsWith('user ')) cache.delete(name);
+  for (const name of new Set([...cache.keys(), ...savedKeys()])) {
+    if (name.includes(' sprint ') || name.startsWith('history ') || name.startsWith('user ')) {
+      cache.delete(name);
+      forget(name);
+    }
   }
 }
 
 // Drops everything, for when the connection changes.
-export const forgetAll = () => cache.clear();
+export function forgetAll() {
+  cache.clear();
+  forgetSaved();
+}
 
 // Every change to Jira goes through here. Returns Jira's reply.
 // A rate-limited request was not carried out, so it is safe to wait and send it again.
