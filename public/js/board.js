@@ -23,8 +23,9 @@ function fold(person) {
 const link = (issue) => el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer', draggable: false }, issue.key);
 const held = (issue) => ({ who: issue.assignee, id: issue.assigneeId ?? null, status: issue.status });
 
-// The filters live in the address as well as in their controls.
-const filters = { q: param('q') ?? '', person: param('person') ?? '', type: param('type') ?? '', group: param('group') ?? '' };
+// The filters live in the address as well as in their controls. An empty value is the usual one,
+// and the board is usually grouped by person, so only turning that off is written down ("0").
+const filters = { q: param('q') ?? '', person: param('person') ?? '', type: param('type') ?? '', group: param('group') === '0' ? '0' : '' };
 const personOf = (issue) => issue.assigneeId || 'none';
 
 function filterBy(values) {
@@ -72,7 +73,7 @@ export function renderBoard(statuses) {
   fill('type', 'All types', new Map(issues.map((i) => [i.type, i.type])));
   if ($('board-search').value !== filters.q) $('board-search').value = filters.q;
   const words = filters.q.trim().toLowerCase();
-  const grouped = Boolean(filters.group);
+  const grouped = filters.group !== '0';
   $('board-group').checked = grouped;
   $('board-reset').hidden = !Object.values(filters).some(Boolean) && !folded.size;
   const shown = issues.filter((i) => (!filters.person || personOf(i) === filters.person)
@@ -85,9 +86,8 @@ export function renderBoard(statuses) {
   const since = new Map((activity ?? []).map((a) => [a.key, a.since]));
   const inStatus = new Map(statuses.map((s) => [s, shown.filter((i) => i.status === s)
     .sort((a, b) => (since.get(a.key) ?? Infinity) - (since.get(b.key) ?? Infinity))]));
-  // A status the sprint has nothing in is a thin strip. Filters leave the widths as they are.
-  const used = new Set(issues.map((i) => i.status));
-  const columns = statuses.map((s) => (used.has(s) ? 'minmax(170px, 1fr)' : '44px')).join(' ');
+  // Every status gets the same width, whatever it holds, and no column grows past a card's comfort.
+  const columns = `repeat(${statuses.length}, minmax(160px, 320px))`;
 
   const board = $('board');
   // The page redraws every minute; each column must stay where it was scrolled to.
@@ -106,7 +106,7 @@ export function renderBoard(statuses) {
         onclick: () => { if (all) opened.delete(at); else opened.add(at); render(); },
       }, all ? 'Show less' : `${list.length - FEW} more`)] : []));
     stack.dataset.at = at;
-    const box = el('div', { className: used.has(status) ? 'column' : 'column empty', ariaLabel: status }, stack);
+    const box = el('div', { className: 'column', ariaLabel: status }, stack);
     // Within a person's row the drop also hands the card to them; otherwise the holder stays.
     droppable(box, (from) => ({ status, who: lane ? lane.who : from.who, id: lane ? lane.id : from.id }));
     return box;
@@ -114,7 +114,7 @@ export function renderBoard(statuses) {
   const row = (className, ...cells) => el('div', { className, style: `grid-template-columns:${columns}` }, ...cells);
 
   const head = row('board-head', ...statuses.map((s) => el('div', {
-    className: used.has(s) ? '' : 'empty', title: `${s}: ${inStatus.get(s).length}`,
+    title: `${s}: ${inStatus.get(s).length}`,
   }, dot(stageOf({ status: s })), el('span', {}, s), el('b', {}, String(inStatus.get(s).length)))));
 
   const lanes = grouped
@@ -178,7 +178,7 @@ function openCard(issue) {
 $('card-close').onclick = () => $('card').close();
 $('board-person').onchange = (event) => filterBy({ person: event.target.value });
 $('board-type').onchange = (event) => filterBy({ type: event.target.value });
-$('board-group').onchange = (event) => filterBy({ group: event.target.checked ? '1' : '' });
+$('board-group').onchange = (event) => filterBy({ group: event.target.checked ? '' : '0' });
 $('board-search').oninput = (event) => filterBy({ q: event.target.value });
 // Reset takes out everything the board put in the address, folded rows included.
 $('board-reset').onclick = () => {
