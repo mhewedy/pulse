@@ -3,6 +3,7 @@ import { $, el } from './dom.js';
 import { put } from './api.js';
 import { phaseOf } from './rules.js';
 import { issues, features, setFeatures, select, render } from './state.js';
+import { infoButton } from './info.js';
 
 const HIGH = new Set(['Blocker', 'Critical', 'Highest', 'High']);
 const OTHER = 'Other';
@@ -80,7 +81,7 @@ export function renderFeatures() {
 
   $('features').replaceChildren(
     el('div', { className: 'head' },
-      el('h2', {}, `Bugs by feature · ${bugs.length}`),
+      el('h2', {}, `Bugs by feature · ${bugs.length}`, infoButton('features')),
       el('button', { type: 'button', className: 'link', onclick: edit }, 'Edit')),
     ...(rules.length
       ? [el('div', { className: 'keys muted' },

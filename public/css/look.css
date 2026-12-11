@@ -75,3 +75,12 @@ td button { border-radius: 10px; font-size: 15px; }
 #matrix td.name button.hide { grid-column: 3; grid-row: 2; justify-self: end; margin: 0; font-size: 11px; }
 #matrix .avatar { width: 26px; height: 26px; }
 #matrix .mini { width: auto; height: 4px; margin: 3px 38px 0 34px; }
+/* The "i" beside a title, and the explanation it opens. */
+.info { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; padding: 0; vertical-align: -3px; border: 1px solid currentColor; border-radius: 50%; background: none; font: italic 600 11px/1 Georgia, serif; letter-spacing: 0; text-transform: none; color: var(--ink-2); opacity: .6; cursor: pointer; }
+.info:hover, .info:focus-visible, .info[aria-expanded="true"] { color: var(--accent); opacity: 1; }
+/* The first card has no title, so its button sits in the corner. */
+.hero { position: relative; }
+.hero > .info { position: absolute; top: 10px; right: 10px; margin: 0; }
+#info { position: fixed; z-index: 10; width: min(360px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 28px rgba(20, 24, 40, .18); font-size: 13px; line-height: 1.45; color: var(--ink); }
+#info ul { margin: 0; padding-left: 16px; }
+#info li + li { margin-top: 6px; }

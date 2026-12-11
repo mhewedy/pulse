@@ -92,6 +92,6 @@ export const behindSubtasks = (issue) => phaseOf(issue) === 'dev' && issue.subta
 export const flagged = (issue) => breaksRule(issue) || behindSubtasks(issue);
 
 export const GROUPS = [
-  { name: 'Stories & tasks', has: (i) => i.type !== 'Bug' },
+  { name: 'Tasks', has: (i) => i.type !== 'Bug' },
   { name: 'Bugs', has: (i) => i.type === 'Bug' },
 ];

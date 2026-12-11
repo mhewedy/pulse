@@ -2,6 +2,7 @@
 import { $, el } from './dom.js';
 import { WEEKEND, phaseOf } from './rules.js';
 import { activity } from './state.js';
+import { infoButton } from './info.js';
 
 const WEEK = 5; // working days
 const MOST_DAYS = 60; // working days shown, so an old sprint stays readable
@@ -99,7 +100,7 @@ export function renderTrend() {
   });
 
   $('trend').replaceChildren(
-    el('div', { className: 'head' }, el('h2', {}, 'Trend'), summary(points)),
+    el('div', { className: 'head' }, el('h2', {}, 'Trend', infoButton('trend')), summary(points)),
     el('div', { className: 'keys muted' }, ...SERIES.map((s) => el('span', {},
       el('i', { style: `border-top:${s.dash ? '2px dashed' : '3px solid'} ${s.tone}` }), s.label))),
     el('div', {

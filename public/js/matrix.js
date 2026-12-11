@@ -2,12 +2,32 @@
 import { $, el, countBy, notice } from './dom.js';
 import { put } from './api.js';
 import { stageOf, phaseOf, breaksRule, flagged } from './rules.js';
-import { issues, members, tags, hiddenIds, selection, setHiddenIds, select, render } from './state.js';
+import { issues, members, tags, hiddenIds, activity, selection, setHiddenIds, select, render } from './state.js';
 import { openPerson } from './person.js';
 import { openSuggestion } from './suggest.js';
 import { draggable, droppable } from './drag.js';
+import { infoButton } from './info.js';
 
 let showHidden = false;
+
+// Counted after the total: what each developer has had in this sprint, even if someone else has it now.
+const KINDS = [
+  { name: 'Tasks', what: 'Tasks (anything but bugs)', has: (i) => i.type !== 'Bug' },
+  { name: 'Bugs', what: 'Bugs', has: (i) => i.type === 'Bug' },
+];
+
+function byDeveloper(has) {
+  const history = new Map(activity.map((a) => [a.key, a]));
+  const mine = new Map();
+  for (const issue of issues.filter(has)) {
+    for (const id of [...(history.get(issue.key)?.handoffs.flat() ?? []), issue.assigneeId]) {
+      if (tags[id]?.role !== 'DEV') continue;
+      if (!mine.has(id)) mine.set(id, new Set());
+      mine.get(id).add(issue.key);
+    }
+  }
+  return mine;
+}
 
 function groupedHead(statuses, toneOf) {
   const groups = [];
@@ -20,8 +40,10 @@ function groupedHead(statuses, toneOf) {
   return el('thead', {},
     el('tr', {}, el('th', { rowSpan: 2 }, 'Assignee'),
       ...groups.map((g) => el('th', { colSpan: g.size, className: `phase ${g.phase}` }, names[g.phase])),
-      el('th', { rowSpan: 2 }, 'Total')),
-    el('tr', {}, ...statuses.map((s) => el('th', {}, el('span', { className: 'dot', style: `background:${toneOf.get(s)}` }), s))));
+      el('th', { rowSpan: 2 }, 'Total'),
+      el('th', { colSpan: KINDS.length, className: 'phase assigned' }, 'Assigned', infoButton('assigned'))),
+    el('tr', {}, ...statuses.map((s) => el('th', {}, el('span', { className: 'dot', style: `background:${toneOf.get(s)}` }), s)),
+      ...KINDS.map((k) => el('th', { className: 'assigned', title: `${k.what} in this sprint that a developer has had, even if someone else has them now` }, k.name))));
 }
 
 export function renderMatrix(statuses) {
@@ -113,17 +135,32 @@ export function renderMatrix(statuses) {
     }, '⚠')));
   };
 
+  const had = activity && KINDS.map((k) => byDeveloper(k.has));
+  const countCell = (keys, label) => {
+    // The history arrives after the issues.
+    if (!had) return el('td', { className: 'assigned muted' }, '…');
+    if (!keys?.size) return el('td', { className: 'assigned muted' }, '–');
+    return el('td', { className: 'assigned' }, el('button', {
+      className: selection?.label === label ? 'on' : '',
+      title: `${label}: ${keys.size}`,
+      onclick: () => select(null, null, label, (i) => keys.has(i.key)),
+    }, String(keys.size)));
+  };
+
   $('matrix').replaceChildren(
-    el('colgroup', {}, el('col', { className: 'names' }), ...statuses.map(() => el('col')), el('col', { className: 'totals' })),
+    el('colgroup', {}, el('col', { className: 'names' }), ...statuses.map(() => el('col')), el('col', { className: 'totals' }), ...KINDS.map(() => el('col', { className: 'totals' }))),
     groupedHead(statuses, toneOf),
     el('tbody', {}, ...people.filter(([who]) => !isHidden(who)).map(([who, total]) => el('tr', {},
       nameCell(who),
       ...statuses.map((s) => spot(who, s)),
-      cell(total, who, null, `${who} · all statuses`)))),
+      cell(total, who, null, `${who} · all statuses`),
+      ...KINDS.map((k, n) => countCell(had?.[n].get(idOf.get(who)), `${who} · ${k.name.toLowerCase()}`))))),
     el('tfoot', {}, el('tr', {},
       el('td', { className: 'name' }, 'Total'),
       ...statuses.map((s) => cell(issues.filter((i) => i.status === s).length, null, [s], s)),
-      cell(issues.length, null, null, 'All issues'))),
+      cell(issues.length, null, null, 'All issues'),
+      // Something two developers had counts once here.
+      ...KINDS.map((k, n) => countCell(had && new Set([...had[n].values()].flatMap((keys) => [...keys])), `All developers · ${k.name.toLowerCase()}`)))),
   );
 }
 

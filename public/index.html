@@ -46,19 +46,19 @@
 
   <div id="content" hidden>
     <div class="top">
-      <div class="card hero"><div id="summary" hidden></div></div>
+      <div class="card hero" data-info="summary"><div id="summary" hidden></div></div>
       <div class="card">
-        <h2>Progress</h2>
+        <h2 data-info="progress">Progress</h2>
         <div id="progress"></div>
       </div>
       <div class="card">
-        <h2>By type</h2>
+        <h2 data-info="types">By type</h2>
         <div id="types"></div>
       </div>
       <div class="card" id="features" hidden></div>
     </div>
     <section class="card">
-      <h2>Where the work is</h2>
+      <h2 data-info="stages">Where the work is</h2>
       <div class="stack" id="stack"></div>
       <div class="tiles" id="tiles"></div>
       <div class="legend" id="legend"></div>
@@ -71,7 +71,7 @@
     </div>
     <section class="card">
       <div class="head">
-        <h2>Assignee × status</h2>
+        <h2 data-info="matrix">Assignee × status</h2>
         <span class="muted hint">Click a number to see the issues, or a name to tag the person; drag a number to move or reassign ·
           bar:<i class="key" style="--tone:var(--s1)"></i>Dev<i class="key" style="--tone:var(--s3)"></i>QA<i class="key" style="--tone:var(--s4)"></i>Done</span>
         <div id="hidden-people" hidden></div>
@@ -87,6 +87,8 @@
     </section>
   </div>
 </main>
+
+<div id="info" role="status" hidden></div>
 
 <dialog id="suggest" aria-labelledby="suggest-title">
   <h2 id="suggest-title"></h2>

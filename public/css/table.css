@@ -18,6 +18,9 @@ td.name { padding: 9px 8px; white-space: nowrap; }
 #matrix { table-layout: fixed; min-width: 1000px; }
 #matrix col.names { width: 398px; }
 #matrix col.totals { width: 70px; }
+/* A line sets the assigned counts apart from the statuses and their total. */
+#matrix th.phase.assigned { --tone: var(--ink-2); }
+#matrix th.phase.assigned, #matrix th:not(.assigned) + th.assigned, #matrix td:not(.assigned) + td.assigned { border-left: 1px solid var(--line); }
 #matrix thead tr + tr th { text-align: center; }
 td.name button { width: auto; min-width: 0; padding: 0; border: 0; border-radius: 0; font-weight: 400; text-align: left; color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
 td.name button:hover { text-decoration-color: currentColor; }

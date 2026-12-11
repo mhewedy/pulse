@@ -43,13 +43,15 @@ Run these from this folder:
 
 - The server listens on your machine only.
 - The table lists everyone in the project's Contributor or Developers role, including those with nothing in the sprint.
+- The **Tasks** and **Bugs** columns count what each DEV person has had in the sprint, even if someone else has it now; tasks are anything but bugs. Click a number to list them.
+- The **i** beside each title says how that card or table is calculated. The wording is in `public/js/info.js`.
 - Press **Hide** beside a name to remove a member from the table; **Hidden (n)** above the table brings them back. Hiding applies to the current project only. Totals and suggestions still include them.
 - Click a name to give the person a role (DEV or QA) and a note. These are saved in `people.db` (SQLite) in this folder; nothing is written to Jira.
 - Role rules flag issues with the wrong person: DEV should not hold Deployment, Testing, Awaiting Release or Done; QA should not hold Open, In Progress, Development or Code Review. Change them in `FORBIDDEN` in `public/js/rules.js`. People without a role are not checked. Unassigned issues are always flagged, and the DEV people are offered for them. An issue still with Dev although all its sub-tasks are done is flagged too.
 - Click a ⚠ to fix an issue by **Reassign** or **Move status**. Reassign suggests the last person with the right role to hold it, else whoever opened it, else who has the least. Move status is preselected when the holder got the issue after its status last changed, or when its sub-tasks are done, and lists only the moves Jira allows. A move that needs more details opens in Jira instead. Nothing changes until you press the button, which acts in Jira under your name.
 - Drag a number in the table to another status to move those issues, to another person to reassign them, or both. A box lists the issues; nothing changes until you press its button, and one drop handles up to 10. Only moves Jira allows are offered, and only people tagged DEV or QA can be assigned to.
 - The open page reloads itself when you edit it. With `--watch`, edits to the server restart it too.
-- One bar each for stories and tasks and for bugs shows Dev (Open to Code Review), waiting on QA (Deployment, Testing) and Done (Awaiting Release, Done). Click a part to list its issues.
+- One bar each for tasks (anything but bugs) and for bugs shows Dev (Open to Code Review), waiting on QA (Deployment, Testing) and Done (Awaiting Release, Done). Click a part to list its issues.
 - **Bugs by feature** groups bugs by the feature each title names first, split into open and done, with open high-priority ones counted. Press **Edit** to set each project's features, one a line as `Name: word, word`; they are saved in `people.db`. Click a feature to list its bugs.
 - **Trend** plots, for each working day, how many issues existed, how many Dev had handed to QA and how many QA had passed. Its header says how many are with QA and how that changed over the last 5 working days. Hover a day for its numbers. It counts the sprint's current issues from the day each was created.
 - **Time in each stage** averages the working days each issue has spent in a stage, return visits included. **There now** gives how many are in it and their middle wait so far. Change the stages in `TIMED` in `public/js/rules.js`.

@@ -4,6 +4,7 @@ import { $, el, dot, shortName } from './dom.js';
 import { STUCK_AFTER, TIMED, stageOf, phaseOf, workDaysSince, workTime, bounces } from './rules.js';
 import { issues, activity, tags, render } from './state.js';
 import { renderTrend } from './trend.js';
+import { infoButton } from './info.js';
 
 const SHOWN = 5;
 const expanded = new Set(); // cards showing their whole list
@@ -63,7 +64,7 @@ function renderStages() {
   }
   const longest = Math.max(...stages.map((s) => s.average)) || 1;
   $('stages').replaceChildren(
-    el('h2', {}, 'Time in each stage'),
+    el('h2', {}, 'Time in each stage', infoButton('time')),
     el('div', { className: 'stage muted' }, el('span', {}), el('span', {}, 'Avg. days'), el('span', {}), el('span', {}, 'Now · wait')),
     ...stages.map((s) => el('div', { className: 'stage' },
       el('span', {}, s.name),
@@ -91,7 +92,7 @@ export function renderActivity() {
     .sort((a, b) => b.days - a.days);
   $('stuck').replaceChildren(
     el('div', { className: 'head' },
-      el('h2', {}, `Needs attention · ${stuck.length}`),
+      el('h2', {}, `Needs attention · ${stuck.length}`, infoButton('stuck')),
       el('span', { className: 'muted' }, `over ${STUCK_AFTER} work days`)),
     ...list('stuck', stuck.map(({ issue, days }) => row(issue,
       el('div', { className: days >= STUCK_AFTER * 2 ? 'age old' : 'age' }, el('b', {}, String(days)), el('small', {}, 'days')),
@@ -106,7 +107,7 @@ export function renderActivity() {
   const count = (n, label) => el('div', { className: 'age' }, el('b', { className: n ? '' : 'none' }, String(n)), el('small', {}, label));
   $('back').replaceChildren(
     el('div', { className: 'head' },
-      el('h2', {}, `Back with development · ${back.length}`),
+      el('h2', {}, `Back with development · ${back.length}`, infoButton('back')),
       el('span', { className: 'muted' }, 'times returned from QA')),
     ...list('back', back.map(({ issue, status, team }) => row(issue,
       el('div', { className: 'counts' }, count(status, 'status'), count(team, 'team')),

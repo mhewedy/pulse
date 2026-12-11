@@ -9,6 +9,9 @@ import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
 import { renderDetail } from './detail.js';
 import { initSetup } from './setup.js';
+import { initInfo } from './info.js';
+
+initInfo();
 
 onRender(() => {
   // Every status of the workflow has a column, empty or not, plus any other the sprint holds.
