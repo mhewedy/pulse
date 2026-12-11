@@ -73,7 +73,7 @@ export function renderBoard(statuses) {
   const words = filters.q.trim().toLowerCase();
   const grouped = Boolean(filters.group);
   $('board-group').checked = grouped;
-  $('board-reset').hidden = !Object.values(filters).some(Boolean);
+  $('board-reset').hidden = !Object.values(filters).some(Boolean) && !folded.size;
   const shown = issues.filter((i) => (!filters.person || personOf(i) === filters.person)
     && (!filters.type || i.type === filters.type)
     && (!words || `${i.key} ${i.summary}`.toLowerCase().includes(words)));
@@ -177,4 +177,10 @@ $('board-person').onchange = (event) => filterBy({ person: event.target.value })
 $('board-type').onchange = (event) => filterBy({ type: event.target.value });
 $('board-group').onchange = (event) => filterBy({ group: event.target.checked ? '1' : '' });
 $('board-search').oninput = (event) => filterBy({ q: event.target.value });
-$('board-reset').onclick = () => filterBy({ q: '', person: '', type: '', group: '' });
+// Reset takes out everything the board put in the address, folded rows included.
+$('board-reset').onclick = () => {
+  folded.clear();
+  opened.clear();
+  setParams({ closed: '' });
+  filterBy({ q: '', person: '', type: '', group: '' });
+};
