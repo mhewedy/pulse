@@ -37,6 +37,12 @@ export async function jira(path, attempt = 1) {
     await sleep(Math.max(Number(res.headers.get('retry-after')) || 0, 10) * 1000);
     return jira(path, attempt + 1);
   }
+  // Jira also answers 401 to someone it has signed in who lacks a permission, so tell the two apart.
+  const user = res.headers.get('x-ausername');
+  if ((res.status === 401 || res.status === 403) && user && user !== 'anonymous') {
+    const detail = await res.json().catch(() => ({}));
+    throw Object.assign(new Error(detail.errorMessages?.join(' ') || 'You do not have permission for this in Jira.'), { denied: true });
+  }
   if (res.status === 401) throw new Error('Jira rejected the token (401). Enter a new one in Jira settings.');
   if (res.status === 429) throw new Error('Jira rate limit reached. Retrying shortly.');
   throw new Error(`Jira returned ${res.status}.`);

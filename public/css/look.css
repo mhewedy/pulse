@@ -75,6 +75,8 @@ td button { border-radius: 10px; font-size: 15px; }
 #matrix td.name button.hide { grid-column: 3; grid-row: 2; justify-self: end; margin: 0; font-size: 11px; }
 #matrix .avatar { width: 26px; height: 26px; }
 #matrix .mini { width: auto; height: 4px; margin: 3px 38px 0 34px; }
+/* The sprint's dates sit beside its picker. */
+#sprint-dates { align-self: center; white-space: nowrap; }
 /* The "i" beside a title, and the explanation it opens. */
 .info { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; padding: 0; vertical-align: -3px; border: 1px solid currentColor; border-radius: 50%; background: none; font: italic 600 11px/1 Georgia, serif; letter-spacing: 0; text-transform: none; color: var(--ink-2); opacity: .6; cursor: pointer; }
 .info:hover, .info:focus-visible, .info[aria-expanded="true"] { color: var(--accent); opacity: 1; }

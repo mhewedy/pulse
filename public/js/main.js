@@ -50,6 +50,15 @@ function clearView(message) {
   $('updated').textContent = message;
 }
 
+// Jira gives a sprint dates when it is started, so one that was never started has none.
+let sprints = [];
+function showDates() {
+  const sprint = sprints.find((s) => String(s.id) === $('sprint').value);
+  const day = (date) => (date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '?');
+  const { startDate, endDate } = sprint ?? {};
+  $('sprint-dates').textContent = !sprint ? '' : startDate || endDate ? `${day(startDate)} – ${day(endDate)}` : 'No dates in Jira';
+}
+
 async function load() {
   const project = $('project').value;
   const id = $('sprint').value;
@@ -98,6 +107,8 @@ async function loadSprints() {
   }).catch((e) => notice(`Team list unavailable. ${e.message}`));
   $('sprint').replaceChildren();
   $('sprint').disabled = true;
+  sprints = [];
+  showDates();
   const request = latest;
   try {
     const { data } = await get(`/api/project/${project}/sprints`);
@@ -114,6 +125,8 @@ async function loadSprints() {
     $('sprint').replaceChildren(...data.map((s) =>
       el('option', { value: s.id, selected: s === chosen }, s.state === 'future' ? s.name : `${s.name} (${s.state})`)));
     $('sprint').disabled = false;
+    sprints = data;
+    showDates();
     await load();
   } catch (e) {
     if (request === latest) notice(e.message);
@@ -143,9 +156,11 @@ $('project').onchange = () => {
   clearView('Select a project to begin.');
   $('sprint').replaceChildren();
   $('sprint').disabled = true;
+  showDates();
 };
 $('sprint').onchange = () => {
   remember(`sprint.${$('project').value}`, $('sprint').value);
+  showDates();
   clearView('Loading…');
   load();
 };

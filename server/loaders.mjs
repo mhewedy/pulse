@@ -9,7 +9,10 @@ export async function loadProjects() {
 
 // People in the project's Contributor and Developers roles. Groups and "[X]" (left) accounts are skipped.
 export async function loadMembers(project) {
-  const roles = await jira(`/rest/api/2/project/${project}/role`);
+  const roles = await jira(`/rest/api/2/project/${project}/role`).catch((e) => {
+    if (!e.denied) throw e;
+    throw new Error('Jira lets only this project’s administrators list it, so people without an issue are not shown.');
+  });
   const members = new Map();
   for (const role of ['Contributor', 'Developers']) {
     if (!roles[role]) continue;
@@ -36,8 +39,8 @@ export async function loadSprints(project) {
   const boards = await pages(`/rest/agile/1.0/board?type=scrum&projectKeyOrId=${project}`);
   const sprints = new Map();
   for (const board of boards) {
-    for (const { id, name, state } of await pages(`/rest/agile/1.0/board/${board.id}/sprint`)) {
-      sprints.set(id, { id, name, state });
+    for (const { id, name, state, startDate, endDate } of await pages(`/rest/agile/1.0/board/${board.id}/sprint`)) {
+      sprints.set(id, { id, name, state, startDate, endDate });
     }
   }
   return [...sprints.values()].sort((a, b) => a.id - b.id);
