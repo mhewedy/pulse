@@ -1,7 +1,7 @@
 // Which request does what.
 import { HOSTS } from './config.mjs';
 import { cached } from './jira.mjs';
-import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity, loadStats } from './loaders.mjs';
+import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity, loadStats, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
 import { assignIssue, moveIssue, moveToSprint, putFeatures, putHidden, putPerson, putSettings } from './writes.mjs';
@@ -32,6 +32,9 @@ export async function handle(req, res) {
     if (features && req.method === 'PUT') return await putFeatures(req, res, features[1]);
     if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
     if (features) return json(res, 200, { data: readSetting(`features ${features[1]}`) });
+    const far = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/stats\/progress$/);
+    if (far) return json(res, 200, { data: reading.get(far[1]) ?? null });
+
     const stats = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/stats$/);
     if (stats) {
       return json(res, 200, await cached(`${stats[1]} overview`, 6 * 3_600_000, () => loadStats(stats[1]), { behind: true }));

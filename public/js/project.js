@@ -6,7 +6,7 @@ import { WEEKEND } from './rules.js';
 import { sprints } from './state.js';
 import { infoButton } from './info.js';
 
-let shown = null; // { project, stats, fetchedAt, error, refreshing, allSprints }
+let shown = null; // { project, stats, fetchedAt, error, refreshing, far, allSprints }
 
 const FIRST_SPRINTS = 10;
 
@@ -20,6 +20,30 @@ export function loadProject(project) {
   const mine = (shown = { project, stats: null, error: null });
   renderProject();
   read(mine);
+  watch(mine);
+}
+
+// While there is nothing to draw yet, asks how far the server has got.
+function watch(mine) {
+  setTimeout(() => {
+    if (shown !== mine || mine.stats || mine.error) return;
+    get(`/api/project/${mine.project}/stats/progress`).then(({ data }) => {
+      if (shown !== mine || mine.stats) return;
+      mine.far = data ?? mine.far;
+      renderProject();
+    }, () => {}).then(() => watch(mine));
+  }, 2000);
+}
+
+function progressCard({ read: done = 0, total = 0, waiting = false } = {}) {
+  const count = total ? `${Math.round((done / total) * 100)}% · ${number(done)} of ${number(total)} issues` : 'Calculating percent…';
+  return el('div', { className: 'card reading' },
+    el('div', {}, 'Reading the project’s history from Jira…'),
+    el('div', { className: 'far' },
+      el('progress', { max: total || 1, value: done, ariaLabel: 'Issues read' }),
+      el('span', {}, count)),
+    ...(waiting ? [el('div', {}, 'Jira asked us to wait before going on.')] : []),
+    el('div', { className: 'muted' }, 'You can switch to another tab or project meanwhile; it carries on.'));
 }
 
 // An old copy comes back at once while the server reads Jira again, so ask once more shortly.
@@ -180,8 +204,12 @@ export function renderProject() {
   if (!shown) return;
   const { stats, error } = shown;
   const body = $('project-body');
+  if (!stats && !error) {
+    body.replaceChildren(progressCard(shown.far));
+    return;
+  }
   if (!stats?.total) {
-    body.replaceChildren(el('div', { className: 'card' }, error ?? (stats ? 'This project has no issues yet.' : 'Reading the project’s history from Jira… this takes about a minute the first time. You can switch to another tab or project meanwhile; it carries on.')));
+    body.replaceChildren(el('div', { className: 'card' }, error ?? 'This project has no issues yet.'));
     return;
   }
 

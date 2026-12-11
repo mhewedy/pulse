@@ -45,3 +45,9 @@
 .calendar .l4, .shades .l4 { background: var(--accent); }
 .calendar i:hover { outline: 1px solid var(--ink); }
 #project-body .age { margin-bottom: -8px; font-size: 12px; text-align: right; }
+.reading { display: flex; flex-direction: column; gap: 8px; }
+.reading .far { display: flex; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }
+.reading progress { appearance: none; flex: 1; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); }
+.reading progress::-webkit-progress-bar { background: var(--line); }
+.reading progress::-webkit-progress-value { background: var(--accent); }
+.reading progress::-moz-progress-bar { background: var(--accent); }

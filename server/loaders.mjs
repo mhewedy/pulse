@@ -193,16 +193,31 @@ const FINISHED = new Set(['Awaiting Release', 'Done']);
 
 // The whole project over time, from every issue's history, as counts per day. Nobody is named:
 // the people active on a day are numbers, enough to tell how many there were in a week or month.
+// How far each project being read has got: { read, total, waiting }.
+export const reading = new Map();
+
 export async function loadStats(project) {
-  const fields = await jira('/rest/api/2/field');
+  const far = { read: 0, total: 0, waiting: false };
+  reading.set(project, far);
+  try {
+    return await readStats(project, far);
+  } finally {
+    reading.delete(project);
+  }
+}
+
+async function readStats(project, far) {
+  const onWait = (waiting) => { far.waiting = waiting; };
+  const fields = await jira('/rest/api/2/field', 1, 30_000, onWait);
   const sprintField = fields.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint')?.id;
   const jql = encodeURIComponent(`project = "${project}" ORDER BY created ASC`);
   const all = [];
   let page;
   do {
     // History makes these answers large and slow, so they are given longer than usual.
-    page = await jira(`/rest/api/2/search?jql=${jql}&startAt=${all.length}&maxResults=100&expand=changelog&fields=created,status,issuetype${sprintField ? `,${sprintField}` : ''}`, 1, 120_000);
+    page = await jira(`/rest/api/2/search?jql=${jql}&startAt=${all.length}&maxResults=100&expand=changelog&fields=created,status,issuetype${sprintField ? `,${sprintField}` : ''}`, 1, 120_000, onWait);
     all.push(...page.issues);
+    Object.assign(far, { read: all.length, total: page.total });
   } while (all.length < page.total && page.issues.length);
 
   const days = {};

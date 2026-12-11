@@ -26,7 +26,8 @@ export async function whoIs(url, token) {
   return me.displayName || me.name;
 }
 
-export async function jira(path, attempt = 1, timeout = 30_000) {
+// onWait is told when a call is held back by the rate limit, and when it goes on.
+export async function jira(path, attempt = 1, timeout = 30_000, onWait = () => {}) {
   const { url, token } = connected();
   const res = await fetch(url + path, {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
@@ -35,8 +36,10 @@ export async function jira(path, attempt = 1, timeout = 30_000) {
   });
   if (res.ok) return res.json();
   if (res.status === 429 && attempt <= 3) {
+    onWait(true);
     await sleep(Math.max(Number(res.headers.get('retry-after')) || 0, 10) * 1000);
-    return jira(path, attempt + 1, timeout);
+    onWait(false);
+    return jira(path, attempt + 1, timeout, onWait);
   }
   // Jira also answers 401 to someone it has signed in who lacks a permission, so tell the two apart.
   const user = res.headers.get('x-ausername');
