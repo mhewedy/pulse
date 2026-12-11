@@ -1,10 +1,9 @@
 // Jira's answers on disk, so a restart does not start from nothing. Kept beside the key, outside
 // this folder: they hold issue titles and names, and are rewritten far too often to sync.
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { LOCAL_DIR, ROOT } from './config.mjs';
+import { LOCAL_DIR } from './config.mjs';
 
 const KEPT_FOR = 7 * 86_400_000;
 
@@ -15,8 +14,9 @@ function open() {
   return db;
 }
 
-// Answers saved by other loading code may not look as the page now expects.
-const shape = createHash('sha1').update(readFileSync(new URL('server/loaders.mjs', ROOT))).digest('hex');
+// Raise this only when a loader starts returning something the page cannot read from an old copy.
+// Anything saved under another number is dropped; other code changes keep what is saved.
+const shape = '1';
 const db = open();
 db.prepare('DELETE FROM cache WHERE shape != ? OR fetched_at < ?').run(shape, Date.now() - KEPT_FOR);
 
