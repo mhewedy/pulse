@@ -1,4 +1,4 @@
-# Sprint dashboard
+# Pulse
 
 Live view of a Jira sprint: tasks per assignee and status. It reads from Jira; the only changes it can make are reassigning an issue or moving its status, one at a time, when you press **Assign** or **Move**.
 
