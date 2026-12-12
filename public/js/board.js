@@ -9,6 +9,11 @@ import { param, setParams } from './url.js';
 import { ticked, tick, renderPlanning } from './planning.js';
 
 const URGENT = /blocker|critical|high/i;
+// A card's age turns amber after this many working days in a status, and red after STUCK_AFTER.
+const WARM_AFTER = 2;
+// Circle colours that tell people's rows apart. They are handed out over everyone in the sprint,
+// so filtering never repaints anyone and none repeats until there are more people than colours.
+const FACES = ['#3b6fd4', '#0f7c6c', '#7a4fb8', '#a85a12', '#b23a6f', '#4a7a1e', '#a93e38', '#2a7497', '#77671a', '#636a78'];
 // Grouped by person, a cell shows this many cards until "more" is pressed.
 const FEW = 2;
 const opened = new Set(); // "person|status" cells showing everything
@@ -48,9 +53,17 @@ function fill(name, all, options) {
   select.value = filters[name];
 }
 
+function face(who, person) {
+  const circle = avatar(who);
+  const at = [...new Set(issues.map(personOf))].filter((id) => id !== 'none').sort().indexOf(person);
+  if (at >= 0) circle.style.cssText = `background:color-mix(in srgb, ${FACES[at % FACES.length]} 25%, var(--surface));color:color-mix(in srgb, ${FACES[at % FACES.length]} 70%, var(--ink))`;
+  return circle;
+}
+
 function card(issue, since, showWho) {
   const days = since === undefined ? null : workDaysSince(since);
-  const late = days > STUCK_AFTER && phaseOf(issue) !== 'done';
+  const moving = days !== null && phaseOf(issue) !== 'done';
+  const age = !moving || days <= WARM_AFTER ? '' : days > STUCK_AFTER ? ' late' : ' warm';
   const box = el('article', { className: ticked.has(issue.key) ? 'task ticked' : 'task', tabIndex: 0, title: `${issue.key}: ${issue.summary}` },
     el('div', { className: 'line' }, ...tick(issue), link(issue),
       el('span', { className: `type ${KINDS[issue.type] ?? ''}` }, issue.type),
@@ -62,7 +75,7 @@ function card(issue, since, showWho) {
         type: 'button', className: 'warn', title: 'Suggest a fix', ariaLabel: `Suggest a fix for ${issue.key}`,
         onclick: () => openSuggestion(issue.assignee, issue.status),
       }, '⚠')] : []),
-      el('span', { className: late ? 'days late' : 'days', title: 'Working days in this status' }, days === null ? '' : `${days}d`)));
+      el('span', { className: `days${age}`, title: 'Working days in this status' }, days === null ? '' : `${days}d`)));
   const open = (event) => { if (!event.target.closest('a, button, input')) openCard(issue); };
   box.onclick = open;
   box.onkeydown = (event) => { if (event.key === 'Enter') open(event); };
@@ -133,7 +146,7 @@ export function renderBoard(statuses) {
         const shut = folded.has(person);
         const name = el('button', { type: 'button', ariaExpanded: String(!shut), onclick: () => fold(person) },
           el('span', { className: 'arrow', ariaHidden: 'true' }, shut ? '▸' : '▾'),
-          avatar(shortName(who), role),
+          face(shortName(who), person),
           el('bdi', {}, shortName(who)),
           el('span', { className: 'muted' }, `${role ? ` · ${role}` : ''} · ${list.length}`));
         return [
