@@ -1,5 +1,5 @@
 // The assignee by status table, and the members hidden from it.
-import { $, el, countBy, notice } from './dom.js';
+import { $, el, countBy, notice, avatar } from './dom.js';
 import { put } from './api.js';
 import { stageOf, phaseOf, breaksRule, flagged } from './rules.js';
 import { issues, members, tags, hiddenIds, activity, selection, setHiddenIds, select, render } from './state.js';
@@ -86,11 +86,6 @@ export function renderMatrix(statuses) {
   const parts = (who) => {
     const at = who.search(/[\u0600-\u06FF]/);
     return at > 0 ? [who.slice(0, at).trim(), who.slice(at)] : [who, ''];
-  };
-  const avatar = (who, role) => {
-    const words = parts(who)[0].split(/\s+/);
-    return el('span', { className: `avatar ${(role || '').toLowerCase()}`, ariaHidden: 'true' },
-      (words[0][0] + (words.length > 1 ? words.at(-1)[0] : '')).toUpperCase());
   };
   const twoLines = (who) => {
     const [first, second] = parts(who);

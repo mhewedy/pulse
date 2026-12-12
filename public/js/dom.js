@@ -18,3 +18,11 @@ export function notice(message) {
   $('notice').hidden = !message;
   $('notice').textContent = message ?? '';
 }
+
+// A circle with initials, from the Latin part of a name that may continue in Arabic.
+export function avatar(who, role) {
+  const at = who.search(/[\u0600-\u06FF]/);
+  const words = (at > 0 ? who.slice(0, at) : who).trim().split(/\s+/);
+  return el('span', { className: `avatar ${(role || '').toLowerCase()}`, ariaHidden: 'true' },
+    (words[0][0] + (words.length > 1 ? words.at(-1)[0] : '')).toUpperCase());
+}

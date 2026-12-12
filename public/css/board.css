@@ -26,7 +26,7 @@
 .board-head { margin-bottom: 6px; font-size: 13px; font-weight: 600; }
 .board-head > div { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 10px; border-radius: 10px; background: var(--surface); }
 .board-head span:not(.dot) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.board-head b { margin-left: auto; color: var(--ink-2); }
+.board-head b { margin-left: auto; padding: 0 9px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 28%, var(--surface)); color: var(--ink); }
 .board-head .dot { flex: none; margin: 0; }
 .column { min-width: 0; min-height: 48px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); }
 .column.over { outline: 2px dashed var(--accent); outline-offset: -2px; }
@@ -44,8 +44,14 @@
 .task p { display: -webkit-box; overflow: hidden; margin: 6px 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .task .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .task .line a { white-space: nowrap; font-weight: 600; }
+/* The type label drops to its own line on a narrow card rather than being cut. */
+.task .line:has(.type) { flex-wrap: wrap; row-gap: 4px; }
 .task .type, .task .urgent { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--ink-2); }
-.task .type.bug, .task .urgent { color: var(--alert); }
+.task .type { --kind: var(--accent); padding: 1px 8px; border-radius: 999px; font-weight: 600; background: color-mix(in srgb, var(--kind) 15%, var(--surface)); color: color-mix(in srgb, var(--kind) 75%, var(--ink)); }
+.task .type.bug { --kind: var(--alert); }
+.task .type.test { --kind: var(--qa); }
+.task .type.idea { --kind: #8a5cc7; }
+.task .urgent { color: var(--alert); }
 .task .urgent { flex: none; margin-left: auto; font-weight: 600; }
 .task .foot { color: var(--ink-2); font-size: 12px; }
 .task .foot bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -72,3 +78,4 @@
 /* The Team tab holds the table alone; its warnings are counted on the tab. */
 #view-team > section:first-child { margin-top: 0; }
 #team-warn { margin-left: 4px; font-size: 12px; font-weight: 600; color: var(--alert); }
+#board h3 .avatar { display: inline-grid; width: 26px; height: 26px; margin-right: 8px; vertical-align: middle; }

@@ -1,6 +1,6 @@
 // The board: every issue as a card under its status. Dragging a card, or the button in its
 // popup, opens the move box, so nothing changes in Jira by itself.
-import { $, el, dot, shortName } from './dom.js';
+import { $, el, dot, shortName, avatar } from './dom.js';
 import { stageOf, phaseOf, flagged, workDaysSince, STUCK_AFTER } from './rules.js';
 import { issues, members, tags, activity, render } from './state.js';
 import { draggable, droppable, openDrop } from './drag.js';
@@ -25,6 +25,8 @@ const held = (issue) => ({ who: issue.assignee, id: issue.assigneeId ?? null, st
 
 // The filters live in the address as well as in their controls. An empty value is the usual one,
 // and the board is usually grouped by person, so only turning that off is written down ("0").
+// The colour of a card's type label; types not named here share one.
+const KINDS = { Bug: 'bug', 'Test Case': 'test', Enhancement: 'idea' };
 const filters = { q: param('q') ?? '', person: param('person') ?? '', type: param('type') ?? '', group: param('group') === '0' ? '0' : '' };
 const personOf = (issue) => issue.assigneeId || 'none';
 
@@ -51,7 +53,7 @@ function card(issue, since, showWho) {
   const late = days > STUCK_AFTER && phaseOf(issue) !== 'done';
   const box = el('article', { className: ticked.has(issue.key) ? 'task ticked' : 'task', tabIndex: 0, title: `${issue.key}: ${issue.summary}` },
     el('div', { className: 'line' }, ...tick(issue), link(issue),
-      el('span', { className: issue.type === 'Bug' ? 'type bug' : 'type' }, issue.type),
+      el('span', { className: `type ${KINDS[issue.type] ?? ''}` }, issue.type),
       ...(URGENT.test(issue.priority) ? [el('span', { className: 'urgent' }, issue.priority)] : [])),
     el('p', { dir: 'auto' }, issue.summary),
     el('div', { className: 'line foot' },
@@ -67,6 +69,9 @@ function card(issue, since, showWho) {
   draggable(box, { ...held(issue), keys: [issue.key] });
   return box;
 }
+
+// A column's count wears its status's colour.
+const tone = (status) => `--tone:var(--s${stageOf({ status })})`;
 
 export function renderBoard(statuses) {
   fill('person', 'Everyone', new Map(issues.map((i) => [personOf(i), shortName(i.assignee)])));
@@ -114,7 +119,7 @@ export function renderBoard(statuses) {
   const row = (className, ...cells) => el('div', { className, style: `grid-template-columns:${columns}` }, ...cells);
 
   const head = row('board-head', ...statuses.map((s) => el('div', {
-    title: `${s}: ${inStatus.get(s).length}`,
+    title: `${s}: ${inStatus.get(s).length}`, style: tone(s),
   }, dot(stageOf({ status: s })), el('span', {}, s), el('b', {}, String(inStatus.get(s).length)))));
 
   const lanes = grouped
@@ -128,6 +133,7 @@ export function renderBoard(statuses) {
         const shut = folded.has(person);
         const name = el('button', { type: 'button', ariaExpanded: String(!shut), onclick: () => fold(person) },
           el('span', { className: 'arrow', ariaHidden: 'true' }, shut ? '▸' : '▾'),
+          avatar(shortName(who), role),
           el('bdi', {}, shortName(who)),
           el('span', { className: 'muted' }, `${role ? ` · ${role}` : ''} · ${list.length}`));
         return [
