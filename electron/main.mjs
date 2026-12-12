@@ -1,6 +1,8 @@
 // Pulse as a desktop app: the same server and page, in a window of its own, with a tray icon.
 import { app, BrowserWindow, Menu, Tray, dialog, nativeImage, shell } from 'electron';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // A port of its own, so it can run beside `npm start` or the Windows task. It stays the same
@@ -26,9 +28,32 @@ function show() {
 // Links to Jira open in your browser; the window only ever shows Pulse.
 const outside = (url) => { if (/^https?:\/\//.test(url)) shell.openExternal(url); };
 
+// Ctrl (Cmd on a Mac) with +, - or 0, and Ctrl with the mouse wheel. The level is kept for next time.
+function addZoom(contents) {
+  const file = join(app.getPath('userData'), 'zoom.json');
+  let level = 0;
+  try { level = Number(JSON.parse(readFileSync(file, 'utf8'))) || 0; } catch {}
+  const zoom = (to) => {
+    level = Math.min(4, Math.max(-3, to));
+    contents.setZoomLevel(level);
+    try { writeFileSync(file, JSON.stringify(level)); } catch {}
+  };
+  contents.on('did-finish-load', () => contents.setZoomLevel(level));
+  contents.on('zoom-changed', (event, direction) => zoom(level + (direction === 'in' ? 0.5 : -0.5)));
+  contents.on('before-input-event', (event, input) => {
+    // Not with Alt: AltGr arrives as Ctrl+Alt, and types characters.
+    if (input.type !== 'keyDown' || input.alt || !(mac ? input.meta : input.control)) return;
+    const to = { '+': level + 0.5, '=': level + 0.5, '-': level - 0.5, 0: 0 }[input.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    zoom(to);
+  });
+}
+
 function openWindow(address) {
   window = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, title: 'Pulse', icon: ICON, show: false });
   window.once('ready-to-show', show);
+  addZoom(window.webContents);
   window.webContents.setWindowOpenHandler(({ url }) => {
     outside(url);
     return { action: 'deny' };
