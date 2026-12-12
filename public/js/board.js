@@ -187,3 +187,17 @@ $('board-reset').onclick = () => {
   setParams({ closed: '' });
   filterBy({ q: '', person: '', type: '', group: '' });
 };
+
+if (/Mac/.test(navigator.platform)) document.querySelector('.search kbd').textContent = '⌘F';
+
+// Ctrl+F (⌘F) goes to the card search while the cards are showing. Pressed again from there, it
+// is the browser's own find. The key's position is checked, so it works on an Arabic layout too.
+document.addEventListener('keydown', (event) => {
+  if (event.code !== 'KeyF' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+  const search = $('board-search');
+  // Not on screen (another view, or nothing loaded), behind a dialog, or already there.
+  if (!search.checkVisibility() || document.querySelector('dialog[open]') || document.activeElement === search) return;
+  event.preventDefault();
+  search.focus();
+  search.select();
+});

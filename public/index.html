@@ -22,8 +22,7 @@
     </div>
     <nav class="views" aria-label="View">
       <button type="button" data-view="overview">Overview</button>
-      <button type="button" data-view="board">Board</button>
-      <button type="button" data-view="team">Team <span id="team-warn" hidden></span></button>
+      <button type="button" data-view="board">Board <span id="team-warn" hidden></span></button>
       <button type="button" data-view="project">Project</button>
     </nav>
     <div class="filters">
@@ -82,7 +81,37 @@
       <div class="card" id="back"></div>
     </div>
    </div>
-   <div id="view-team" hidden>
+   <div id="view-board" hidden>
+    <div class="board-top">
+      <div class="as" role="group" aria-label="Show as">
+        <button type="button" data-as="cards">Cards</button>
+        <button type="button" data-as="counts">Counts</button>
+      </div>
+    <div class="board-bar">
+      <span class="search">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+        <input id="board-search" type="search" placeholder="Search key or title" aria-label="Search key or title">
+        <kbd aria-hidden="true">Ctrl F</kbd>
+      </span>
+      <label>Person <select id="board-person"></select></label>
+      <label>Type <select id="board-type"></select></label>
+      <label><input type="checkbox" id="board-group"> Group by person</label>
+      <span class="muted" id="board-count"></span>
+      <button type="button" class="link" id="board-reset" hidden>Reset filters</button>
+      <button type="button" class="link" id="pick-all" hidden></button>
+      <span class="muted hint">Drag or click a card to move it</span>
+    </div>
+    </div>
+    <div id="as-cards">
+    <div id="board"></div>
+    <div id="pick" hidden>
+      <b id="pick-count"></b>
+      <label>Move to <select id="pick-to"></select></label>
+      <button type="button" class="plain" id="pick-go">Review move</button>
+      <button type="button" class="link" id="pick-clear">Clear</button>
+    </div>
+    </div>
+    <div id="as-counts" hidden>
     <section class="card">
       <div class="head">
         <h2 data-info="matrix">Assignee × status</h2>
@@ -92,6 +121,7 @@
       </div>
       <div class="scroll"><table id="matrix"></table></div>
     </section>
+    </div>
    </div>
     <section class="card" id="detail" hidden>
       <header>
@@ -100,25 +130,6 @@
       </header>
       <div class="scroll"><table class="issues" id="issues"></table></div>
     </section>
-   <div id="view-board" hidden>
-    <div class="board-bar">
-      <input id="board-search" type="search" placeholder="Search key or title" aria-label="Search key or title">
-      <label>Person <select id="board-person"></select></label>
-      <label>Type <select id="board-type"></select></label>
-      <label><input type="checkbox" id="board-group"> Group by person</label>
-      <span class="muted" id="board-count"></span>
-      <button type="button" class="link" id="board-reset" hidden>Reset filters</button>
-      <button type="button" class="link" id="pick-all" hidden></button>
-      <span class="muted hint">Drag a card to another status; click it to move or reassign</span>
-    </div>
-    <div id="board"></div>
-    <div id="pick" hidden>
-      <b id="pick-count"></b>
-      <label>Move to <select id="pick-to"></select></label>
-      <button type="button" class="plain" id="pick-go">Review move</button>
-      <button type="button" class="link" id="pick-clear">Clear</button>
-    </div>
-   </div>
   </div>
   <div id="view-project" hidden><div id="project-body"></div></div>
 </main>

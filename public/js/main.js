@@ -55,6 +55,27 @@ function showView(name) {
   $('sprint-pick').hidden = name === 'project';
   $('sprint-dates').hidden = name === 'project';
 }
+
+// The Board shows the sprint's issues as cards, or as a table counting them per person.
+function showAs(as) {
+  for (const button of document.querySelectorAll('.as button')) {
+    const on = button.dataset.as === as;
+    button.ariaPressed = String(on);
+    $(`as-${button.dataset.as}`).hidden = !on;
+  }
+  // Searching and filtering apply to the cards only.
+  document.querySelector('.board-bar').hidden = as === 'counts';
+}
+for (const button of document.querySelectorAll('.as button')) {
+  button.onclick = () => {
+    const as = button.dataset.as;
+    remember('as', as);
+    setParams({ as: as === 'counts' ? as : '' });
+    showAs(as);
+    setSelection(null);
+    if (issues.length) render();
+  };
+}
 for (const button of document.querySelectorAll('.views button')) {
   button.onclick = () => {
     remember('view', button.dataset.view);
@@ -66,8 +87,15 @@ for (const button of document.querySelectorAll('.views button')) {
     if (button.dataset.view === 'project') loadProject($('project').value);
   };
 }
-const first = param('view') ?? recall('view');
-showView(['board', 'team', 'project'].includes(first) ? first : 'overview');
+// An address names what it shows; without one, go back to what was open last. "team" is what
+// the table of counts used to be called.
+const linked = param('view');
+let first = linked ?? recall('view');
+let firstAs = (linked ? param('as') : recall('as')) === 'counts' ? 'counts' : 'cards';
+if (first === 'team') [first, firstAs] = ['board', 'counts'];
+if (linked === 'team') setParams({ view: first, as: firstAs });
+showView(['board', 'project'].includes(first) ? first : 'overview');
+showAs(firstAs);
 
 function clearView(message) {
   latest++; // drops any answer still on its way for the previous choice
