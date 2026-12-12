@@ -1,7 +1,7 @@
 // Calls to Jira, and the cache that keeps them within its rate limit.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { connection } from './settings.mjs';
-import { readSaved, save, savedKeys, forget, forgetSaved } from './store.mjs';
+import { readSaved, save, savedKeys, forget, forgetSaved } from './db.mjs';
 
 function connected() {
   const found = connection();

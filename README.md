@@ -15,7 +15,7 @@ npm start
 2. Open http://localhost:8787.
 3. On first run, enter your Jira address and a personal access token. They are checked with Jira before being saved. **Jira settings** at the top changes them later.
 
-The token is encrypted (AES-256-GCM) in `people.db`. The key is a file outside this folder, `%LOCALAPPDATA%\sprint-dashboard\key` (`~/.config/sprint-dashboard/key` elsewhere), so a copied database alone is useless. Anything running as you can still read both. To listen on another port, set the `PORT` environment variable.
+Everything the dashboard stores is in one SQLite database outside this folder, `%LOCALAPPDATA%\sprint-dashboard\dashboard.db` (`~/.config/sprint-dashboard/` elsewhere). The token in it is encrypted (AES-256-GCM) with a key file beside it, so a copied database alone is useless. Anything running as you can still read both. To listen on another port, set the `PORT` environment variable.
 
 ## Always on (Windows, no admin needed)
 
@@ -48,7 +48,7 @@ Run these from this folder:
 - The **Tasks** and **Bugs** columns count what each DEV person has had in the sprint, even if someone else has it now; tasks are anything but bugs. Click a number to list them.
 - The **i** beside each title says how that card or table is calculated. The wording is in `public/js/info.js`.
 - Press **Hide** beside a name to remove a member from the table; **Hidden (n)** above the table brings them back. Hiding applies to the current project only. Totals and suggestions still include them.
-- Click a name to give the person a role (DEV or QA) and a note. These are saved in `people.db` (SQLite) in this folder; nothing is written to Jira.
+- Click a name to give the person a role (DEV or QA) and a note. These are saved in the database; nothing is written to Jira.
 - Role rules flag issues with the wrong person: DEV should not hold Deployment, Testing, Awaiting Release or Done; QA should not hold Open, In Progress, Development or Code Review. Change them in `FORBIDDEN` in `public/js/rules.js`. People without a role are not checked. Unassigned issues are always flagged, and the DEV people are offered for them. An issue still with Dev although all its sub-tasks are done is flagged too.
 - Click a ⚠ to fix an issue by **Reassign** or **Move status**. Reassign suggests the last person with the right role to hold it, else whoever opened it, else who has the least. Move status is preselected when the holder got the issue after its status last changed, or when its sub-tasks are done, and lists only the moves Jira allows. A move that needs more details opens in Jira instead. Nothing changes until you press the button, which acts in Jira under your name.
 - Drag a number in the table to another status to move those issues, to another person to reassign them, or both. A box lists the issues; nothing changes until you press its button, and one drop handles up to 10. Only moves Jira allows are offered, and only people tagged DEV or QA can be assigned to. When a move requires a Resolution, the box asks you to pick one for the batch, and offers a fix version for issues that have none, starting with the one named "next". When Jira refuses a move for something missing, such as an estimate, the box shows an input for it and lets you try again; an estimate is saved on the issue before the move. Description, summary and assignee are never filled in this way.
@@ -56,13 +56,13 @@ Run these from this folder:
 - On the board, tick cards (or **Select all**) to send them to another sprint or the backlog; a box lists them and nothing changes until you press its button. Sub-tasks follow their parent, so they cannot be ticked.
 - The open page reloads itself when you edit it. With `--watch`, edits to the server restart it too.
 - One bar each for tasks (anything but bugs) and for bugs shows Dev (Open to Code Review), waiting on QA (Deployment, Testing) and Done (Awaiting Release, Done). Click a part to list its issues.
-- **Bugs by feature** groups bugs by the feature each title names first, split into open and done, with open high-priority ones counted. Press **Edit** to set each project's features, one a line as `Name: word, word`; they are saved in `people.db`. Click a feature to list its bugs.
+- **Bugs by feature** groups bugs by the feature each title names first, split into open and done, with open high-priority ones counted. Press **Edit** to set each project's features, one a line as `Name: word, word`; they are saved in the database. Click a feature to list its bugs.
 - **Trend** plots, for each working day, how many issues existed, how many Dev had handed to QA and how many QA had passed. Its header says how many are with QA and how that changed over the last 5 working days. Hover a day for its numbers. It counts the sprint's current issues from the day each was created.
 - **Time in each stage** averages the working days each issue has spent in a stage, return visits included. **There now** gives how many are in it and their middle wait so far. Change the stages in `TIMED` in `public/js/rules.js`.
 - **Needs attention** lists unfinished issues that have kept their status for more than 5 working days. The week is Sunday to Thursday; change `WEEKEND` and `STUCK_AFTER` in `public/js/rules.js`. Change history is cached for 5 minutes.
 - **Back with development** lists unfinished issues that came back from QA and are now in a Dev status or assigned to a developer. **status** counts moves from a QA status back to a Dev status; **team** counts hand-backs from a QA person to a developer who, or whose team mate, had passed it on before. Team counts need your DEV and QA tags.
 - Sprint data is cached for 60 seconds because Jira limits requests to about 6 a minute.
-- Jira's answers are also saved in `cache.db` beside the key (`%LOCALAPPDATA%\sprint-dashboard\`), so a restart does not start from nothing. It holds issue titles and names, is not synced with this folder, and can be deleted at any time.
+- Jira's answers are saved in the database too, so a restart does not start from nothing; those not read for 7 days are dropped.
 - No project is selected on first visit. The browser remembers your last project, and the last sprint you picked in each project.
 - Until you pick a sprint, it defaults to the one with "Current" in its name, otherwise the active one.
-- If this folder is synced, `people.db` goes with it. Each computer has its own key, so each asks for the token again and replaces the saved one.
+- The database is not synced with this folder, so back it up yourself if your roles and notes matter. Earlier versions kept `people.db` here: it is copied into the database on first start and can then be deleted.
