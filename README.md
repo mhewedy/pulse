@@ -66,3 +66,7 @@ Run these from this folder:
 - No project is selected on first visit. The browser remembers your last project, and the last sprint you picked in each project.
 - Until you pick a sprint, it defaults to the one with "Current" in its name, otherwise the active one.
 - The database is not synced with this folder, so back it up yourself if your roles and notes matter. Earlier versions kept `people.db` here: it is copied into the database on first start and can then be deleted.
+
+## Licence
+
+[MIT](LICENSE)
