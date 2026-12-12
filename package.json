@@ -1,13 +1,26 @@
 {
   "name": "pulse",
+  "productName": "Pulse",
+  "version": "0.1.0",
   "private": true,
+  "description": "A live desktop view of a Jira sprint and project.",
   "license": "MIT",
   "type": "module",
+  "main": "electron/main.mjs",
   "scripts": {
     "start": "node --watch server.mjs",
     "service:install": "node service.mjs install",
     "service:start": "node service.mjs start",
     "service:stop": "node service.mjs stop",
-    "service:remove": "node service.mjs remove"
+    "service:remove": "node service.mjs remove",
+    "app": "electron .",
+    "pack": "node scripts/pack.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.7.0"
   }
 }

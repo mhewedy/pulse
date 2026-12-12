@@ -2,8 +2,6 @@
 
 Live view of a Jira sprint: tasks per assignee and status. It reads from Jira; the only changes it can make are reassigning an issue or moving its status, one at a time, when you press **Assign** or **Move**.
 
-Needs Node 22.13 or newer. No packages to install.
-
 ## Screenshots
 
 All names and issues shown are made up.
@@ -24,7 +22,34 @@ All names and issues shown are made up.
 
 ![Project](docs/project.png)
 
-## Run
+## Desktop app
+
+Pulse also runs as a desktop app: the same pages in a window of their own, with a tray icon. Closing the window leaves it in the tray (right-click the icon for **Start at login** and **Quit**). It uses port 8788, so it can run beside the steps below, and it keeps its data in the same place.
+
+Download the build for your system from the [Releases](../../releases) page, or build it yourself:
+
+```
+npm install
+npm run pack
+```
+
+The app is written to `dist/`. `npm run app` runs it without packaging. The builds are not signed, so Windows and macOS warn about an unknown developer the first time: choose **More info > Run anyway**, or on a Mac right-click the app and choose **Open**.
+
+### Releases
+
+Pushing a tag that starts with `v` builds the app for Windows, macOS (Intel and Apple silicon) and Linux on GitHub, and publishes them as a release:
+
+```
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+**Run workflow** on the Actions page builds them without publishing, to try a build first.
+
+## Run in the browser
+
+Needs Node 22.13 or newer, and no packages.
+
 
 1. From this folder, start the server:
 
@@ -56,6 +81,8 @@ Run these from this folder:
 |---|---|
 | `server.mjs` | Starts the server |
 | `server/` | `routes` picks the handler; `jira` and `loaders` read Jira; `writes` changes things; `db` is SQLite; `settings` holds the Jira connection; `files` serves the page |
+| `electron/` | The desktop app: its window, tray icon and icons |
+| `scripts/pack.mjs` | Packages the desktop app |
 | `public/js/` | `main` loads data; `overview`, `activity`, `matrix`, `detail` draw; `suggest`, `person` are the popups; `setup` is the connection screen; `rules` holds the workflow |
 | `public/css/` | Styles per area; `look.css` loads last and refines the others |
 

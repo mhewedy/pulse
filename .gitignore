@@ -2,3 +2,5 @@
 people.db
 server.log
 .idea/
+node_modules/
+dist/
