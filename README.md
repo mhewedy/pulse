@@ -4,6 +4,26 @@ Live view of a Jira sprint: tasks per assignee and status. It reads from Jira; t
 
 Needs Node 22.13 or newer. No packages to install.
 
+## Screenshots
+
+All names and issues shown are made up.
+
+### Overview
+
+![Overview](docs/overview.png)
+
+### Board: cards
+
+![Board: cards](docs/board-cards.png)
+
+### Board: counts
+
+![Board: counts](docs/board-counts.png)
+
+### Project
+
+![Project](docs/project.png)
+
 ## Run
 
 1. From this folder, start the server:
