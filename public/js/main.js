@@ -3,7 +3,7 @@ import { $, el, countBy, notice } from './dom.js';
 import { get } from './api.js';
 import { ORDER } from './rules.js';
 import { renderActivity } from './activity.js';
-import { issues, sprints, setIssues, setSprints, setMembers, setTags, setHiddenIds, setSelection, setActivity, setFeatures, onRender, render } from './state.js';
+import { activity, issues, sprints, setIssues, setSprints, setMembers, setTags, setHiddenIds, setSelection, setActivity, setFeatures, onRender, render } from './state.js';
 import { renderFeatures } from './features.js';
 import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
@@ -97,7 +97,56 @@ if (linked === 'team') setParams({ view: first, as: firstAs });
 showView(['board', 'project'].includes(first) ? first : 'overview');
 showAs(firstAs);
 
-function clearView(message) {
+// The bar at the top of the page. Change history is by far the slowest part, so it gets most of the
+// bar: everything before it fills the first FIRST_SHARE percent, and history the rest, at a pace set
+// by how long it has been taking. loading('page') and loading('history') start those parts,
+// loading('full') finishes, and loading() puts the bar away. The refresh every minute leaves it
+// alone, since the old figures stay on screen meanwhile.
+const FIRST_SHARE = 35;
+let creeping;
+let putAway;
+let part = null; // what is being waited for
+let began;
+let filled = 0;
+function loading(next) {
+  const bar = $('loading');
+  if (next === 'full' ? bar.hidden : next && next === part) return;
+  const was = part;
+  part = next === 'full' ? null : next ?? null;
+  clearInterval(creeping);
+  clearTimeout(putAway);
+  if (!next) {
+    bar.hidden = true;
+    return;
+  }
+  const fill = () => {
+    bar.style.setProperty('--done', `${filled}%`);
+    bar.ariaValueNow = String(Math.round(filled));
+  };
+  const usual = Math.min(Math.max(Number(recall('historyMs')) || 8000, 4000), 60_000);
+  if (next === 'full') {
+    const took = Date.now() - began;
+    // An answer from the cache is instant and says nothing about how long reading takes.
+    if (was === 'history' && took > 1000) remember('historyMs', String(Math.round((usual + took) / 2)));
+    filled = 100;
+    fill();
+    putAway = setTimeout(() => { bar.hidden = true; }, 600); // long enough to be seen full
+    return;
+  }
+  if (next === 'page') filled = 0;
+  else filled = bar.hidden ? FIRST_SHARE : Math.max(filled, FIRST_SHARE);
+  fill();
+  bar.hidden = false;
+  began = Date.now();
+  creeping = setInterval(() => {
+    if (next === 'page') filled += (FIRST_SHARE - 2 - filled) * 0.08;
+    else filled += filled < 90 ? ((90 - FIRST_SHARE) * 100) / usual : (97 - filled) * 0.02;
+    fill();
+  }, 100);
+}
+
+// Without a message, the view is being cleared to load something else.
+function clearView(message = '') {
   latest++; // drops any answer still on its way for the previous choice
   setIssues([]);
   setActivity(null);
@@ -106,6 +155,7 @@ function clearView(message) {
   $('content').hidden = true;
   $('summary').hidden = true;
   $('updated').textContent = message;
+  loading(message ? undefined : 'page');
 }
 
 // Jira gives a sprint dates when it is started, so one that was never started has none.
@@ -130,20 +180,29 @@ async function load() {
     $('updated').textContent = `Data from ${new Date(fetchedAt).toLocaleTimeString('en-GB')} · refreshes every minute`;
     notice(error && `Showing older data. ${error}`);
     render();
-    // Change history comes separately, so it never holds up the rest of the page.
+    // Change history comes separately, so it never holds up the rest of the page. The bar keeps
+    // going until the first answer, since the cards built from it are not there yet.
+    loading(activity ? 'full' : 'history');
     get(`/api/project/${project}/sprint/${id}/activity`).then((answer) => {
       if (request !== latest) return;
       setActivity(answer.data);
+      loading('full');
       render();
-    }).catch((e) => { if (request === latest) notice(`Change history unavailable. ${e.message}`); });
+    }).catch((e) => {
+      if (request !== latest) return;
+      loading();
+      notice(`Change history unavailable. ${e.message}`);
+    });
   } catch (e) {
-    if (request === latest) notice(e.message);
+    if (request !== latest) return;
+    loading();
+    notice(e.message);
   }
 }
 
 async function loadSprints() {
   const project = $('project').value;
-  clearView('Loading sprints…');
+  clearView();
   setMembers([]);
   setHiddenIds(new Set());
   setFeatures(null);
@@ -175,6 +234,7 @@ async function loadSprints() {
     if (request !== latest) return;
     if (!data.length) {
       $('updated').textContent = 'This project has no sprints.';
+      loading();
       return;
     }
     const saved = (param('project') === project && param('sprint')) || recall(`sprint.${project}`);
@@ -191,7 +251,9 @@ async function loadSprints() {
     showDates();
     await load();
   } catch (e) {
-    if (request === latest) notice(e.message);
+    if (request !== latest) return;
+    loading();
+    notice(e.message);
   }
 }
 
@@ -205,8 +267,12 @@ async function start() {
     $('project').disabled = false;
     notice(null);
     if ($('project').value) await loadSprints();
-    else $('updated').textContent = 'Select a project to begin.';
+    else {
+      $('updated').textContent = 'Select a project to begin.';
+      loading();
+    }
   } catch (e) {
+    loading();
     notice(e.message);
     setTimeout(start, 30_000);
   }
@@ -225,7 +291,7 @@ $('sprint').onchange = () => {
   remember(`sprint.${$('project').value}`, $('sprint').value);
   setParams({ sprint: $('sprint').value });
   showDates();
-  clearView('Loading…');
+  clearView();
   load();
 };
 $('close').onclick = () => { setSelection(null); render(); };
@@ -239,11 +305,14 @@ async function boot() {
     const settings = await get('/api/settings');
     initSetup(settings);
     if (settings.configured) await start();
+    else loading();
   } catch (e) {
+    loading();
     notice(e.message);
     setTimeout(boot, 5000);
   }
 }
+loading('page');
 boot();
 
 // Reload when the dashboard's own files change. This only asks the local server, not Jira.
