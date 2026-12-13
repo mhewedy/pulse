@@ -1,9 +1,23 @@
 // The cards above the table.
 import { $, el, countBy, dot } from './dom.js';
 import { STAGES, GROUPS, stageOf, phaseOf } from './rules.js';
-import { issues, select } from './state.js';
+import { issues, activity, select } from './state.js';
+import { stageTimes } from './activity.js';
 
 const percent = (n) => (issues.length ? Math.round((n / issues.length) * 100) : 0) + '%';
+
+// The line under a tile's count: the average working days issues spend in its stage. A tile holding
+// two statuses shows both, in the order they happen. Hovering adds who is there now.
+function average(times, n) {
+  const mine = times.filter((t) => stageOf({ status: t.statuses[0] }) === n);
+  if (!activity || !mine.length) return el('span', { className: 'muted average' }, activity ? '–' : '…');
+  const told = mine.map((t) => {
+    const waiting = t.now.length ? `, ${t.now.length} there now, waiting ${t.now[t.now.length >> 1].toFixed(1)}` : '';
+    // The middle wait, so one very old issue does not set the figure.
+    return `${t.name}: ${t.average.toFixed(1)} work days on average${waiting}`;
+  });
+  return el('span', { className: 'average', title: told.join('\n') }, `${mine.map((t) => t.average.toFixed(1)).join(' · ')} days`);
+}
 
 export function renderOverview() {
   const stages = STAGES.map((s, n) => {
@@ -15,12 +29,15 @@ export function renderOverview() {
   renderProgress();
   renderSummary();
 
+  const times = activity ? stageTimes() : [];
   $('tiles').replaceChildren(
-    el('div', { className: 'card tile' }, el('span', { className: 'muted' }, 'Total issues'), el('b', {}, String(issues.length))),
+    el('div', { className: 'card tile' }, el('span', { className: 'muted' }, 'Total issues'), el('b', {}, String(issues.length)),
+      el('span', { className: 'muted average' }, 'Avg. days in stage')),
     ...stages.map((s) => el('div', { className: 'card tile', style: `--tone:var(--s${s.n})` },
       el('span', { className: 'muted' }, dot(s.n), s.name),
       el('b', {}, String(s.count)),
-      el('span', { className: 'muted' }, percent(s.count)))),
+      el('span', { className: 'muted' }, percent(s.count)),
+      average(times, s.n))),
   );
 
   $('stack').replaceChildren(...stages.filter((s) => s.count).map((s) => el('button', {

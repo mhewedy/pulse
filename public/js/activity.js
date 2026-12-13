@@ -1,4 +1,4 @@
-// Cards built from change history: time in each stage, work that has stopped moving,
+// What is built from change history: the average time in each stage, work that has stopped moving,
 // and work that came back from QA.
 import { $, el, dot, shortName } from './dom.js';
 import { STUCK_AFTER, TIMED, stageOf, phaseOf, workDaysSince, workTime, bounces } from './rules.js';
@@ -37,7 +37,7 @@ const details = (issue) => [dot(stageOf(issue)), `${issue.status} · ${shortName
 
 // For each stage: the average working days an issue has spent in it (all its visits together),
 // and how long the issues in it now have been there.
-function renderStages() {
+export function stageTimes() {
   const stages = TIMED.map((stage) => ({ ...stage, spent: [], now: [] }));
   const stageFor = (status) => stages.find((s) => s.statuses.includes(status));
   const now = Date.now();
@@ -62,26 +62,13 @@ function renderStages() {
     stage.average = stage.spent.length ? stage.spent.reduce((a, b) => a + b, 0) / stage.spent.length : 0;
     stage.now.sort((a, b) => a - b);
   }
-  const longest = Math.max(...stages.map((s) => s.average)) || 1;
-  $('stages').replaceChildren(
-    el('h2', {}, 'Time in each stage', infoButton('time')),
-    el('div', { className: 'stage muted' }, el('span', {}), el('span', {}, 'Avg. days'), el('span', {}), el('span', {}, 'Now · wait')),
-    ...stages.map((s) => el('div', { className: 'stage' },
-      el('span', {}, s.name),
-      el('span', {}, el('i', { style: `width:${(s.average / longest) * 100}%;background:${s.tone}` })),
-      el('b', {}, s.average.toFixed(1)),
-      // The middle value, so one very old issue does not set the figure.
-      s.now.length
-        ? el('span', { className: 'muted', title: `${s.now.length} there now, waiting ${s.now[s.now.length >> 1].toFixed(1)} work days` },
-          `${s.now.length} · ${s.now[s.now.length >> 1].toFixed(1)}d`)
-        : el('span', { className: 'muted' }, 'none'))));
+  return stages;
 }
 
 export function renderActivity() {
   $('activity').hidden = !activity;
   if (!activity) return;
   renderTrend();
-  renderStages();
   const history = new Map(activity.map((a) => [a.key, a]));
 
   // An issue whose status differs from its history has just moved, so it is not stuck.

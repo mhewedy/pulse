@@ -1,8 +1,8 @@
 /* Needs attention, and Back with development: both are short lists of issues. */
-.attention { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.attention { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .attention .card { margin: 0; }
-/* Narrower windows: two by two, then everything stacks. */
-@media (max-width: 1400px) { .attention { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Narrower windows: the trend over the two lists, then everything stacks. */
+@media (max-width: 1400px) { .attention { grid-template-columns: repeat(2, minmax(0, 1fr)); } #trend { grid-column: 1 / -1; } }
 .attention .head { flex-wrap: wrap; }
 @media (max-width: 900px) { .attention { grid-template-columns: minmax(0, 1fr); } }
 /* The board's red is too dim to read as text on a dark card. */
@@ -32,11 +32,7 @@
 .dates span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 .dates span:first-child { transform: none; }
 .dates span:last-child { transform: translateX(-100%); }
-.stage { display: grid; grid-template-columns: 86px minmax(0, 1fr) 26px 64px; gap: 6px; align-items: center; padding: 6px 0; font-size: 14px; }
-.stage > :last-child { text-align: right; white-space: nowrap; }
-.stage.muted { font-size: 12px; }
-.stage i { display: block; height: 12px; min-width: 4px; border-radius: 4px; }
-.stage b { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .counts b.none { color: var(--ink-2); font-weight: 400; }
 .attention .head span { font-size: 13px; }
 .attention ul { margin: 0; padding: 0; list-style: none; }

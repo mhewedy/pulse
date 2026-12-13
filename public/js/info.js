@@ -32,17 +32,14 @@ const ABOUT = {
     'Every issue counted once, by its status now.',
     'Development is In Progress and Development together. Deployment & testing is both of those.',
     'Percentages are out of all issues, rounded.',
+    'Days: for every issue that has been in a stage, all its visits are added up, then averaged, in working days. A visit still going on counts up to now. Deployment & testing shows Deployment, then Testing.',
+    'Hover a figure for how many are there now and their middle wait. Fridays and Saturdays are not counted. A day is 24 hours, not office hours.',
   ],
   trend: [
     'One point for the end of each working day (Sunday to Thursday), from Jira’s change history. Today is as of now. At most the last 60 working days.',
     'All issues: the sprint’s issues that existed that day, counted from when they were created, not when they joined the sprint.',
     `Dev handed over: those that had left development by then. QA passed: those in ${DONE} by then.`,
     '“With QA” is handed over minus passed, compared with 5 working days earlier.',
-  ],
-  time: [
-    'Avg. days: for every issue that has been in a stage, all its visits are added up, then averaged. A visit still going on counts up to now.',
-    'Now · wait: how many are in the stage now, and the middle value of how long they have been there.',
-    'Fridays and Saturdays are not counted. A day is 24 hours, not office hours.',
   ],
   stuck: [
     `Issues not yet in ${DONE} that have kept the same status for more than ${STUCK_AFTER} working days.`,
