@@ -6,6 +6,8 @@ main { padding-top: 0; }
 main > header { align-items: center; margin: 0 -32px 20px; padding: 14px 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
 main > header { position: relative; }
 #updated { min-height: 20px; }
+.status { display: flex; align-items: baseline; gap: 10px; }
+#refresh:disabled { color: var(--ink-2); cursor: default; }
 #loading { position: absolute; top: 0; left: 0; right: 0; height: 3px; overflow: hidden; }
 #loading::after { content: ''; display: block; width: var(--done, 0%); height: 100%; background: var(--s4); transition: width .3s linear; }
 @media (prefers-reduced-motion: reduce) { #loading::after { transition: none; } }

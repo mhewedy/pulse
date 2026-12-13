@@ -13,6 +13,8 @@ export async function handle(req, res) {
   if (!HOSTS.has(req.headers.host)) return json(res, 403, { error: 'Forbidden' });
 
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+  // Set by the Refresh button, to read from Jira rather than from the cache.
+  const fresh = searchParams.has('fresh');
   try {
     if (pathname === '/api/settings') {
       if (req.method === 'PUT') return await putSettings(req, res);
@@ -37,7 +39,7 @@ export async function handle(req, res) {
 
     const stats = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/stats$/);
     if (stats) {
-      return json(res, 200, await cached(`${stats[1]} overview`, 6 * 3_600_000, () => loadStats(stats[1]), { behind: true }));
+      return json(res, 200, await cached(`${stats[1]} overview`, 6 * 3_600_000, () => loadStats(stats[1]), { behind: true, fresh }));
     }
 
     const moves = pathname.match(/^\/api\/moves\/([A-Z][A-Z0-9_]*-\d+(?:,[A-Z][A-Z0-9_]*-\d+){0,99})$/);
@@ -68,13 +70,13 @@ export async function handle(req, res) {
     const activity = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/sprint\/(\d{1,10})\/activity$/);
     if (activity) {
       const [, project, sprint] = activity;
-      return json(res, 200, await cached(`${project} sprint ${sprint} activity`, 300_000, () => loadActivity(project, sprint)));
+      return json(res, 200, await cached(`${project} sprint ${sprint} activity`, 300_000, () => loadActivity(project, sprint), { fresh }));
     }
     const match = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/(?:sprints|sprint\/(\d{1,10}))$/);
     if (match) {
       const [, project, sprint] = match;
       return json(res, 200, sprint
-        ? await cached(`${project} sprint ${sprint}`, 60_000, () => loadIssues(project, sprint))
+        ? await cached(`${project} sprint ${sprint}`, 60_000, () => loadIssues(project, sprint), { fresh })
         : await cached(`${project} sprints`, 600_000, () => loadSprints(project)));
     }
     await serveFile(res, pathname);

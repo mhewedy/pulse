@@ -19,7 +19,10 @@
     <div id="loading" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"></div>
     <div>
       <h1>Pulse</h1>
-      <div class="muted" id="updated" aria-live="polite"></div>
+      <div class="status">
+        <div class="muted" id="updated" aria-live="polite"></div>
+        <button type="button" class="link" id="refresh" hidden>Refresh</button>
+      </div>
     </div>
     <nav class="views" aria-label="View">
       <button type="button" data-view="overview">Overview</button>

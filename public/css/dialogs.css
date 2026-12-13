@@ -37,7 +37,7 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 #matrix td button[draggable="true"] { cursor: grab; }
 #matrix td.over { outline: 2px dashed var(--accent); outline-offset: -3px; background: var(--tint); opacity: 1; }
 /* The connection screen stands in for the whole dashboard. */
-.setting-up #content, .setting-up #notice, .setting-up .filters, .setting-up #updated { display: none !important; }
+.setting-up #content, .setting-up #notice, .setting-up .filters, .setting-up .status { display: none !important; }
 #setup { width: min(460px, 100%); margin: 8vh auto 0; }
 #setup label { display: block; margin-bottom: 14px; font-size: 14px; color: var(--ink-2); }
 #setup input { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }

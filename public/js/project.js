@@ -46,11 +46,16 @@ function progressCard({ read: done = 0, total = 0, waiting = false } = {}) {
     el('div', { className: 'muted' }, 'You can switch to another tab or project meanwhile; it carries on.'));
 }
 
+export function refreshProject() {
+  if (shown) read(shown, '?fresh');
+}
+
 // An old copy comes back at once while the server reads Jira again, so ask once more shortly.
-function read(mine) {
-  get(`/api/project/${mine.project}/stats`).then(({ data, fetchedAt, error, refreshing }) => {
+function read(mine, query = '') {
+  clearTimeout(mine.again);
+  get(`/api/project/${mine.project}/stats${query}`).then(({ data, fetchedAt, error, refreshing }) => {
     Object.assign(mine, { stats: data, fetchedAt, error, refreshing });
-    if (refreshing) setTimeout(() => { if (shown === mine) read(mine); }, 30_000);
+    if (refreshing) mine.again = setTimeout(() => { if (shown === mine) read(mine); }, 30_000);
   }, (e) => { mine.error = e.message; }).then(() => { if (shown === mine) renderProject(); });
 }
 

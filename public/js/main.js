@@ -9,7 +9,7 @@ import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
 import { renderDetail } from './detail.js';
 import { renderBoard } from './board.js';
-import { loadProject, renderProject } from './project.js';
+import { loadProject, refreshProject, renderProject } from './project.js';
 import { initSetup } from './setup.js';
 import { initInfo } from './info.js';
 import { param, setParams } from './url.js';
@@ -155,6 +155,7 @@ function clearView(message = '') {
   $('content').hidden = true;
   $('summary').hidden = true;
   $('updated').textContent = message;
+  $('refresh').hidden = true;
   loading(message ? undefined : 'page');
 }
 
@@ -166,24 +167,27 @@ function showDates() {
   $('sprint-dates').textContent = !sprint ? '' : startDate || endDate ? `${day(startDate)} – ${day(endDate)}` : 'No dates in Jira';
 }
 
-async function load() {
+// With fresh, the server reads from Jira again instead of answering from its cache.
+async function load(fresh = false) {
   const project = $('project').value;
   const id = $('sprint').value;
   if (!project) return;
   if (!id) return loadSprints();
   const request = ++latest;
+  const query = fresh ? '?fresh' : '';
   try {
-    const { data, fetchedAt, error } = await get(`/api/project/${project}/sprint/${id}`);
+    const { data, fetchedAt, error } = await get(`/api/project/${project}/sprint/${id}${query}`);
     if (request !== latest) return; // the user switched while this was loading
     setIssues(data);
     $('content').hidden = false;
     $('updated').textContent = `Data from ${new Date(fetchedAt).toLocaleTimeString('en-GB')} · refreshes every minute`;
+    $('refresh').hidden = false;
     notice(error && `Showing older data. ${error}`);
     render();
     // Change history comes separately, so it never holds up the rest of the page. The bar keeps
     // going until the first answer, since the cards built from it are not there yet.
     loading(activity ? 'full' : 'history');
-    get(`/api/project/${project}/sprint/${id}/activity`).then((answer) => {
+    return get(`/api/project/${project}/sprint/${id}/activity${query}`).then((answer) => {
       if (request !== latest) return;
       setActivity(answer.data);
       loading('full');
@@ -295,8 +299,25 @@ $('sprint').onchange = () => {
   load();
 };
 $('close').onclick = () => { setSelection(null); render(); };
-setInterval(() => { if (!document.hidden) load(); }, 60_000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+// Held off while Refresh is reading, so an older cached answer cannot take its place.
+let refreshing = false;
+const reload = () => { if (!document.hidden && !refreshing) load(); };
+setInterval(reload, 60_000);
+document.addEventListener('visibilitychange', reload);
+$('refresh').onclick = async () => {
+  const button = $('refresh');
+  refreshing = true;
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  if (!$('view-project').hidden) refreshProject();
+  try {
+    await load(true);
+  } finally {
+    refreshing = false;
+    button.disabled = false;
+    button.textContent = 'Refresh';
+  }
+};
 loadTags();
 
 // Without a Jira connection there is nothing to load: ask for one first.

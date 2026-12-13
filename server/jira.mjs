@@ -59,10 +59,11 @@ const cache = new Map();
 const passing = (key) => key.startsWith('moves ');
 
 // With behind, an old answer is returned at once (marked as refreshing) while a new one is read.
-export async function cached(key, ttl, load, { behind = false } = {}) {
+// With fresh, the answer is read again even if the cached one is still good.
+export async function cached(key, ttl, load, { behind = false, fresh = false } = {}) {
   const entry = cache.get(key) ?? (passing(key) ? {} : readSaved(key));
   cache.set(key, entry);
-  if (Date.now() >= (entry.expires ?? 0)) {
+  if (fresh || Date.now() >= (entry.expires ?? 0)) {
     entry.pending ??= load()
       .then((data) => {
         Object.assign(entry, { data, error: null, fetchedAt: Date.now(), expires: Date.now() + ttl });
