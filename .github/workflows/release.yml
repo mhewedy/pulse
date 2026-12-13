@@ -74,6 +74,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" Pulse-* pulse-app.json.gz--repo "$GITHUB_REPOSITORY" --title "Pulse $GITHUB_REF_NAME" --generate-notes --verify-tag
+      - run: gh release create "$GITHUB_REF_NAME" Pulse-* pulse-app.json.gz --repo "$GITHUB_REPOSITORY" --title "Pulse $GITHUB_REF_NAME" --generate-notes --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
