@@ -35,6 +35,12 @@ npm run pack
 
 The app is written to `dist/`. `npm run app` runs it without packaging. The builds are not signed, so Windows and macOS warn about an unknown developer the first time: choose **More info > Run anyway**, or on a Mac right-click the app and choose **Open**.
 
+### Updates
+
+The installed app looks for a new release when it starts and every four hours, or when you choose **Check for updates** from the tray icon. It downloads only Pulse's own code (`server/` and `public/`), checks it against the release's checksum and switches to it without restarting. The copy is kept in the app's data folder (`%APPDATA%\Pulse\updates` on Windows), and the program folder is left alone. If a new version does not load, the one you have keeps running. A change to `electron/` or to Electron itself still needs the whole app downloaded again.
+
+An update is code that runs on your computer, so whoever can publish a release on this repository can run code on it. Running from the source (`npm run app`) never updates itself.
+
 ### Releases
 
 Pushing a tag that starts with `v` builds the app for Windows, macOS (Intel and Apple silicon) and Linux on GitHub, and publishes them as a release:
@@ -83,6 +89,7 @@ Run these from this folder:
 | `server/` | `routes` picks the handler; `jira` and `loaders` read Jira; `writes` changes things; `db` is SQLite; `settings` holds the Jira connection; `files` serves the page |
 | `electron/` | The desktop app: its window, tray icon and icons |
 | `scripts/pack.mjs` | Packages the desktop app |
+| `scripts/bundle.mjs` | Makes the small update download for a release |
 | `public/js/` | `main` loads data; `overview`, `activity`, `matrix`, `detail` draw; `suggest`, `person` are the popups; `setup` is the connection screen; `rules` holds the workflow |
 | `public/css/` | Styles per area; `look.css` loads last and refines the others |
 

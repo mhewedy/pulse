@@ -48,12 +48,20 @@ jobs:
       - name: Zip (Linux)
         if: matrix.name == 'linux'
         run: tar -czf Pulse-linux-x64.tar.gz -C dist Pulse-linux-x64
+      # The small download with which installed apps update themselves.
+      - name: Bundle the update
+        if: matrix.name == 'linux'
+        shell: bash
+        run: |
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then export APP_VERSION="${GITHUB_REF_NAME#v}"; fi
+          node scripts/bundle.mjs pulse-app.json.gz
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
           path: |
             Pulse-*.zip
             Pulse-*.tar.gz
+            pulse-app.json.gz
           if-no-files-found: error
 
   release:
@@ -66,6 +74,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" Pulse-* --repo "$GITHUB_REPOSITORY" --title "Pulse $GITHUB_REF_NAME" --generate-notes --verify-tag
+      - run: gh release create "$GITHUB_REF_NAME" Pulse-* pulse-app.json.gz--repo "$GITHUB_REPOSITORY" --title "Pulse $GITHUB_REF_NAME" --generate-notes --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
