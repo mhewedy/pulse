@@ -1,5 +1,5 @@
-// Local server for Pulse, a live view of a Jira sprint and project. Reads from Jira; the only writes are reassigning an issue
-// or moving its status, when you press the button. Run: node --watch server.mjs
+// Local server for Pulse, a live view of a Jira sprint and project. Reads from Jira; it writes only when you press a button:
+// a new issue, reassigning one, or moving its status or sprint. Run: node --watch server.mjs
 import { createServer } from 'node:http';
 import { PORT } from './server/config.mjs';
 import { handle } from './server/routes.mjs';

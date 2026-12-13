@@ -8,9 +8,9 @@ export async function get(path) {
   return body;
 }
 
-export async function put(path, value) {
+async function send(method, path, value) {
   const res = await fetch(path, {
-    method: 'PUT',
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value),
   });
@@ -19,6 +19,9 @@ export async function put(path, value) {
   if (!res.ok) throw Object.assign(new Error(body.error), { ask: body.ask });
   return body;
 }
+
+export const put = (path, value) => send('PUT', path, value);
+export const post = (path, value) => send('POST', path, value);
 
 // What Jira lets each of these issues do from the status they are in: { key: moves }.
 export async function movesFor(list, status) {

@@ -1,6 +1,6 @@
-// Requests that change something: an assignee, status or sprint in Jira, or the local database.
+// Requests that change something: a new issue, an assignee, status or sprint in Jira, or the local database.
 import { jira, write, whoIs, forgetIssues, forgetAll } from './jira.mjs';
-import { saveConnection } from './settings.mjs';
+import { connection, saveConnection } from './settings.mjs';
 import { movesFrom } from './loaders.mjs';
 import { askFor, jiraValue, wanted } from './fields.mjs';
 import { ROLES, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from './db.mjs';
@@ -129,6 +129,46 @@ export async function assignIssue(req, res, key) {
   console.log(`Assigned ${key} to ${username}`);
   forgetIssues();
   json(res, 200, { ok: true });
+}
+
+// A new issue on the sprint, for one person, moved to the status of the column it was asked in.
+// Once it exists, a later step that fails is reported beside its key, so it is not created twice.
+export async function createIssue(req, res, project, sprint) {
+  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
+  const { type, summary, assignee, status } = (await readJson(req).catch(() => null)) ?? {};
+  const title = typeof summary === 'string' ? summary.trim() : '';
+  if (!title || title.length > 255) return json(res, 400, { error: 'Enter a title of up to 255 characters.' });
+  if (typeof type !== 'string' || !type || typeof status !== 'string' || !(assignee === null || typeof assignee === 'string')) {
+    return json(res, 400, { error: 'Invalid request' });
+  }
+  const made = await write('POST', '/rest/api/2/issue', {
+    fields: { project: { key: project }, issuetype: { name: type }, summary: title, ...(assignee ? { assignee: { name: assignee } } : {}) },
+  });
+  if (!made.ok) return refused(res, made);
+  const { key } = await made.json();
+  console.log(`Created ${key}`);
+
+  let inSprint = false;
+  let now = null;
+  let problem = null;
+  try {
+    const added = await write('POST', `/rest/agile/1.0/sprint/${sprint}/issue`, { issues: [key] });
+    inSprint = added.ok;
+    const issue = await jira(`/rest/api/2/issue/${key}?fields=status&expand=transitions.fields`);
+    now = issue.fields.status.name;
+    if (now !== status) {
+      // Only a move that asks for nothing more: there is nothing here to fill it in with.
+      const move = movesFrom(issue.transitions ?? []).find((m) => m.to === status && !m.needsFields);
+      const moved = move && await write('POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: move.id } });
+      if (moved?.ok) now = status;
+      else problem = `Jira won't move it to ${status} from here, so it is in ${now}.`;
+    }
+  } catch (e) {
+    problem = e.message;
+  }
+  if (!inSprint) problem = [`It could not be put in the sprint.`, problem].filter(Boolean).join(' ');
+  forgetIssues();
+  json(res, 200, { key, url: `${connection().url}/browse/${key}`, inSprint, status: now, problem });
 }
 
 // Into another sprint, or out of every sprint into the backlog. Jira takes 50 at a time.

@@ -4,7 +4,7 @@ import { cached } from './jira.mjs';
 import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity, loadStats, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
-import { assignIssue, moveIssue, moveToSprint, putFeatures, putHidden, putPerson, putSettings } from './writes.mjs';
+import { assignIssue, createIssue, moveIssue, moveToSprint, putFeatures, putHidden, putPerson, putSettings } from './writes.mjs';
 import { connectionStatus } from './settings.mjs';
 import { serveFile, version } from './files.mjs';
 
@@ -32,6 +32,8 @@ export async function handle(req, res) {
     if (req.method === 'PUT' && hide?.[2]) return await putHidden(req, res, hide[1], decodeURIComponent(hide[2]));
     const features = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/features$/);
     if (features && req.method === 'PUT') return await putFeatures(req, res, features[1]);
+    const add = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/sprint\/(\d{1,10})\/issue$/);
+    if (req.method === 'POST' && add) return await createIssue(req, res, add[1], add[2]);
     if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
     if (features) return json(res, 200, { data: readSetting(`features ${features[1]}`) });
     const far = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/stats\/progress$/);

@@ -2,6 +2,9 @@
 import { tags } from './state.js';
 
 export const ORDER = ['Open', 'In Progress', 'Development', 'Code Review', 'Deployment', 'Testing', 'Awaiting Release', 'Done'];
+// The columns a new issue can be asked for in, and the type the form offers first.
+export const CREATE_IN = ['Open', 'In Progress', 'Done'];
+export const NEW_TYPE = 'Technical-Task';
 export const STAGES = [
   { name: 'Open', statuses: ['Open'] },
   { name: 'Development', statuses: ['In Progress', 'Development'] },

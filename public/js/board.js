@@ -7,6 +7,7 @@ import { draggable, droppable, openDrop } from './drag.js';
 import { openSuggestion } from './suggest.js';
 import { param, setParams } from './url.js';
 import { ticked, tick, renderPlanning } from './planning.js';
+import { addNew } from './create.js';
 
 const URGENT = /blocker|critical|high/i;
 // A card's age turns amber after this many working days in a status, and red after STUCK_AFTER.
@@ -125,6 +126,8 @@ export function renderBoard(statuses) {
       }, all ? 'Show less' : `${list.length - FEW} more`)] : []));
     stack.dataset.at = at;
     const box = el('div', { className: 'column', ariaLabel: status }, stack);
+    // A new card could land among the hidden ones, so its cell is opened.
+    addNew(box, stack, { at, status, who: lane?.who ?? null, id: lane?.id ?? null }, () => opened.add(at));
     // Within a person's row the drop also hands the card to them; otherwise the holder stays.
     droppable(box, (from) => ({ status, who: lane ? lane.who : from.who, id: lane ? lane.id : from.id }));
     return box;
