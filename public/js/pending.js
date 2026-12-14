@@ -70,9 +70,6 @@ const forget = async (item) => take(await remove(`/api/pending/${item.id}`));
 export function renderPending() {
   const list = unsaved();
   const failed = list.filter((i) => i.state === 'failed');
-  const tab = document.querySelector('.views [data-view="pending"]');
-  // The tab is there only while something is, or while it is being looked at.
-  tab.hidden = !list.length && $('view-pending').hidden;
   $('pending-count').hidden = !list.length;
   $('pending-count').textContent = String(list.length);
   $('pending-count').classList.toggle('bad', failed.length > 0);

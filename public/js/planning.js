@@ -63,7 +63,7 @@ function openSend() {
     el('td', { dir: 'auto' }, i.summary),
     el('td', { className: 'muted' }, i.status)))));
   $('send-go').disabled = false;
-  $('send-go').textContent = `Move ${list.length}`;
+  $('send-go').textContent = 'Move';
   $('send-go').onclick = () => send(to, name, list);
   $('send').showModal();
 }

@@ -131,7 +131,7 @@ export async function openDrop(from, to, refusal) {
     $('drop-resolution-hint').textContent = resolution.value ? '' : `Pick one to enable ${verb}.`;
     const count = chosen().length;
     for (const r of rows) r.box.disabled = Boolean(r.blocked) || (!r.box.checked && count >= MOST);
-    $('drop-go').textContent = `${verb} ${count}`;
+    $('drop-go').textContent = verb;
     $('drop-go').disabled = !count || (wanted && !resolution.value) || [...extra.values()].some((input) => !input.value.trim());
   };
   for (const r of rows) {
