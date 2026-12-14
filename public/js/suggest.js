@@ -1,5 +1,5 @@
 // The ⚠ popup: fix an issue by reassigning it or moving its status.
-import { $, el } from './dom.js';
+import { $, el, shortName, avatar } from './dom.js';
 import { get, movesFor } from './api.js';
 import { ORDER, FORBIDDEN, breaksRule, behindSubtasks, flagged } from './rules.js';
 import { issues, members, tags, saving } from './state.js';
@@ -80,9 +80,13 @@ export async function openSuggestion(who, status) {
   const unassigned = !list[0].assigneeId;
   const role = tags[list[0].assigneeId]?.role;
   const needed = unassigned || role === 'QA' ? 'DEV' : role === 'DEV' ? 'QA' : null;
+  $('suggest-who').replaceChildren(avatar(unassigned ? '?' : who, role));
   $('suggest-title').textContent = unassigned
     ? `${list.length} unassigned in ${status}`
-    : `${list.length} in ${status} with ${who}${role ? ` (${role})` : ''}`;
+    : `${shortName(who)} has ${list.length} in ${status}`;
+  const holders = { DEV: 'Developers', QA: 'Testers' }[role];
+  $('suggest-why').textContent = unassigned ? 'Nobody has these'
+    : list.some(breaksRule) ? `${holders} don’t usually hold these` : 'All their sub-tasks are done';
   $('suggest-list').replaceChildren();
   $('suggest-go').hidden = true;
   $('suggest-status').textContent = 'Reading issue history and allowed moves…';
@@ -109,11 +113,9 @@ export async function openSuggestion(who, status) {
   const people = needed ? candidates(needed) : [];
   if (needed && !people.length) problems.push(`No one is tagged ${needed} yet, so reassigning is not offered.`);
   const suggested = people.length ? suggestPeople(list.filter(breaksRule), people, history) : new Map();
-  $('suggest-status').textContent = [...problems, 'Nothing changes until you press Save. The ticked issues are then saved to Jira in the background.'].join(' ');
+  $('suggest-status').textContent = problems.join(' ');
   const rows = list.map((issue) => row(issue, suggested.get(issue.key), people, moves[issue.key] ?? [], history[issue.key]));
-  $('suggest-list').replaceChildren(
-    el('thead', {}, el('tr', {}, ...['', 'Issue', 'Summary', 'Do', 'To', 'Why'].map((h) => el('th', {}, h)))),
-    el('tbody', {}, ...rows.map((r) => r.line)));
+  $('suggest-list').replaceChildren(...rows.map((r) => r.line));
 
   const ticked = () => rows.filter((r) => r.box.checked && !r.box.disabled);
   const ready = () => { $('suggest-go').disabled = !ticked().length; };
@@ -146,7 +148,7 @@ function row(issue, assignee, people, moves, past) {
   const target = moves.length ? suggestStatus(issue, moves, past) : null;
 
   const choice = el('select', { ariaLabel: `New value for ${issue.key}` });
-  const why = el('td', { className: 'muted' });
+  const why = el('span', { className: 'muted' });
   // Ticked to start with, wherever something can be done from here.
   const box = el('input', { type: 'checkbox', checked: Boolean(start), ariaLabel: `Save ${issue.key}` });
   let action = start;
@@ -194,13 +196,14 @@ function row(issue, assignee, people, moves, past) {
     return { key: issue.key, summary: issue.summary, url: issue.url, from, to, move: person ? null : { id: choice.value } };
   };
 
-  const line = el('tr', {},
-    el('td', {}, box),
-    el('td', {}, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer', style: 'white-space:nowrap' }, issue.key)),
-    el('td', { dir: 'auto' }, issue.summary),
-    el('td', {}, ...actions),
-    el('td', {}, ...(action ? [choice] : [])),
-    why);
+  const line = el('div', { className: 'item' },
+    box,
+    el('div', {},
+      el('div', {}, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer' }, issue.key), ' ',
+        el('span', { dir: 'auto' }, issue.summary)),
+      el('div', { className: 'how' },
+        ...(action ? [el('span', { className: 'seg' }, ...actions), choice] : []),
+        why)));
   return { line, box, change };
 }
 

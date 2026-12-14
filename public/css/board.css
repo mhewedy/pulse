@@ -4,26 +4,37 @@
 .views button, .as button { padding: 4px 16px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 14px; color: var(--ink-2); cursor: pointer; }
 .views button[aria-pressed="true"], .as button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(20, 24, 40, .12); }
 
-.board-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
-.board-bar { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; color: var(--ink-2); }
+/* The board's controls sit on a panel of their own, so they are not read as part of the board. */
+.board-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--surface)); border-radius: 14px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.board-top .as { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.board-top .as button[aria-pressed="true"] { background: var(--accent); color: var(--surface); box-shadow: none; }
+.board-bar { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 13px; color: var(--ink); }
 .board-bar[hidden] { display: none; }
+#board-filter { position: relative; }
+#board-filter summary { padding: 7px 14px; border-radius: 999px; background: var(--surface); font-size: 14px; list-style: none; cursor: pointer; }
+#board-filter summary::after { content: ' ▾'; color: var(--ink-2); }
+#board-filter summary::-webkit-details-marker { display: none; }
+#board-filter.on summary { background: var(--accent); color: var(--surface); font-weight: 600; }
+#board-filter.on summary::after { color: inherit; }
+#board-filter > div { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; width: 260px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 28px rgba(20, 24, 40, .18); color: var(--ink-2); }
+#board-filter label { display: block; margin-bottom: 10px; }
+#board-filter select { display: block; width: 100%; max-width: none; margin: 4px 0 0; }
+#board-filter label.tick { margin: 0; color: var(--ink); }
+#board-count { margin-left: auto; }
 /* The card search: a pill with a magnifier, and its shortcut until you are in it. */
 .search { position: relative; display: inline-flex; align-items: center; }
 .search svg { position: absolute; left: 12px; width: 15px; height: 15px; fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
-.search input { width: 220px; padding: 6px 12px 6px 34px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--ink) 5%, var(--surface)); font: inherit; font-size: 14px; color: var(--ink); }
+.search input { width: 220px; padding: 6px 12px 6px 34px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font: inherit; font-size: 14px; color: var(--ink); }
 .search input:hover { border-color: var(--accent); }
 .search input:focus { border-color: var(--accent); background: var(--surface); outline: 3px solid color-mix(in srgb, var(--accent) 30%, transparent); outline-offset: 0; }
 .search:focus-within svg { stroke: var(--accent); }
 .search kbd { position: absolute; right: 10px; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); font: inherit; font-size: 11px; color: var(--ink-2); pointer-events: none; }
 .search input:focus ~ kbd, .search input:not(:placeholder-shown) ~ kbd { display: none; }
-/* While filtering, "Reset filters" takes the hint's place, so the row does not wrap. */
-#board-reset:not([hidden]) ~ .hint { display: none; }
-.board-bar input[type="checkbox"] { accent-color: var(--accent); vertical-align: -2px; }
-.board-bar .hint { margin-left: auto; }
+#board-filter input[type="checkbox"] { accent-color: var(--accent); vertical-align: -2px; }
 
 #board { overflow-x: auto; }
 .board-head, .lane { display: grid; gap: 8px; min-width: min-content; }
-.board-head { margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+.board-head { margin: 16px 0 6px; font-size: 13px; font-weight: 600; }
 .board-head > div { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 10px; border-radius: 10px; background: var(--surface); }
 .board-head span:not(.dot) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .board-head b { margin-left: auto; padding: 0 9px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 28%, var(--surface)); color: var(--ink); }
@@ -89,10 +100,6 @@
 .task.ticked { border-color: var(--accent); background: var(--tint); }
 #view-board:has(#pick:not([hidden])) { padding-bottom: 56px; }
 #pick { position: fixed; z-index: 5; bottom: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 10px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 28px rgba(20, 24, 40, .22); font-size: 14px; white-space: nowrap; }
-#send { width: min(760px, 94vw); }
-#send .scroll { max-height: 50vh; overflow: auto; }
-#send td { padding: 8px; text-align: left; vertical-align: top; font-size: 14px; }
-#send td:first-child, #send td:last-child { white-space: nowrap; }
 
 /* The Team tab holds the table alone; its warnings are counted on the tab. */
 #view-team > section:first-child { margin-top: 0; }

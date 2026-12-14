@@ -95,6 +95,10 @@ export function renderBoard(statuses) {
   const words = filters.q.trim().toLowerCase();
   const grouped = filters.group !== '0';
   $('board-group').checked = grouped;
+  // The closed button still says that something is being left out.
+  const narrowed = [filters.person, filters.type].filter(Boolean).length;
+  $('board-filter').firstElementChild.textContent = narrowed ? `Filter · ${narrowed}` : 'Filter';
+  $('board-filter').classList.toggle('on', narrowed > 0);
   $('board-reset').hidden = !Object.values(filters).some(Boolean) && !folded.size;
   const shown = issues.filter((i) => (!filters.person || personOf(i) === filters.person)
     && (!filters.type || i.type === filters.type)
@@ -199,6 +203,16 @@ function openCard(issue) {
 }
 
 $('card-close').onclick = () => $('card').close();
+// The filter box closes like a menu: on a click elsewhere, or Escape.
+const filterBox = $('board-filter');
+document.addEventListener('pointerdown', (event) => {
+  if (!filterBox.contains(event.target)) filterBox.open = false;
+});
+filterBox.onkeydown = (event) => {
+  if (event.key !== 'Escape' || !filterBox.open) return;
+  filterBox.open = false;
+  filterBox.firstElementChild.focus();
+};
 $('board-person').onchange = (event) => filterBy({ person: event.target.value });
 $('board-type').onchange = (event) => filterBy({ type: event.target.value });
 $('board-group').onchange = (event) => filterBy({ group: event.target.checked ? '' : '0' });

@@ -17,6 +17,11 @@ import { param, setParams } from './url.js';
 
 initInfo();
 
+// Added last, so it is not what a popup puts the focus on.
+for (const dialog of document.querySelectorAll('dialog')) {
+  dialog.append(el('button', { type: 'button', className: 'x', ariaLabel: 'Close', onclick: () => dialog.close() }, '×'));
+}
+
 onRender(() => {
   // Every status of the workflow has a column, empty or not, plus any other the sprint holds.
   const statuses = [...new Set([...ORDER, ...countBy(issues, 'status').keys()])]

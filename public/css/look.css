@@ -3,13 +3,11 @@
 :root { --plane: #f5f5f7; --line: #ececef; --shadow: 0 1px 2px rgba(20, 24, 40, .05), 0 6px 20px rgba(20, 24, 40, .04); }
 @media (prefers-color-scheme: dark) { :root { --plane: #0f1115; --line: #262a33; --shadow: none; } }
 main { padding-top: 0; }
-main > header { align-items: center; margin: 0 -32px 20px; padding: 14px 32px; background: var(--surface); border-bottom: 1px solid var(--line); }
-main > header { position: relative; }
 #updated { min-height: 20px; }
 .status { display: flex; align-items: baseline; gap: 10px; }
 #refresh:disabled { color: var(--ink-2); cursor: default; }
-#loading { position: absolute; top: 0; left: 0; right: 0; height: 3px; overflow: hidden; }
-#loading::after { content: ''; display: block; width: var(--done, 0%); height: 100%; background: var(--s4); transition: width .3s linear; }
+#loading { position: absolute; top: 1px; left: 0; right: 0; height: 3px; overflow: hidden; }
+#loading::after { content: ''; display: block; width: var(--done, 0%); height: 100%; background: var(--accent); transition: width .3s linear; }
 @media (prefers-reduced-motion: reduce) { #loading::after { transition: none; } }
 h1 { font-size: 18px; color: var(--ink); }
 h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
@@ -70,7 +68,7 @@ td.name button:hover bdi:first-child { color: var(--accent); text-decoration: un
 .role { margin-left: 0; }
 td button { border-radius: 10px; font-size: 15px; }
 .fact span { white-space: nowrap; }
-@media (max-width: 1500px) { main { padding-top: 0; } main > header { margin: 0 -20px 16px; padding: 12px 20px; } .ring { width: 86px; height: 86px; } .ring b { font-size: 20px; } #summary { gap: 12px; } }
+@media (max-width: 1500px) { main { padding-top: 0; } .ring { width: 86px; height: 86px; } .ring b { font-size: 20px; } #summary { gap: 12px; } }
 /* The name fills its column, with role over Hide at the right edge and the bar under the name. */
 #matrix td.name { white-space: normal; }
 #matrix .member { display: block; }
@@ -82,8 +80,6 @@ td button { border-radius: 10px; font-size: 15px; }
 #matrix td.name button.hide { grid-column: 3; grid-row: 2; justify-self: end; margin: 0; font-size: 11px; }
 #matrix .avatar { width: 26px; height: 26px; }
 #matrix .mini { width: auto; height: 4px; margin: 3px 38px 0 34px; }
-/* The sprint's dates sit beside its picker. */
-#sprint-dates { align-self: center; white-space: nowrap; }
 /* The "i" beside a title, and the explanation it opens. */
 .info { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 6px; padding: 0; vertical-align: -3px; border: 1px solid currentColor; border-radius: 50%; background: none; font: italic 600 11px/1 Georgia, serif; letter-spacing: 0; text-transform: none; color: var(--ink-2); opacity: .6; cursor: pointer; }
 .info:hover, .info:focus-visible, .info[aria-expanded="true"] { color: var(--accent); opacity: 1; }
@@ -94,10 +90,5 @@ td button { border-radius: 10px; font-size: 15px; }
 #info ul { margin: 0; padding-left: 16px; }
 #info li + li { margin-top: 6px; }
 
-/* What everything below is about: the chosen project and sprint. */
-.filters { align-items: center; gap: 10px; }
-.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 4px 4px 4px 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--surface)); border-radius: 12px; background: var(--tint); }
-.scope label { font-weight: 600; color: var(--accent); }
-.scope select { max-width: 265px; padding: 4px 6px; font-weight: 600; color: var(--brand); }
-.views { margin-left: 0; }
-.views button { padding-inline: 12px; }
+/* Sets the window's title bar apart from the page, which is nearly the same colour, however far it is scrolled. */
+body::before { content: ''; position: fixed; z-index: 20; top: 0; left: 0; right: 0; height: 1px; background: color-mix(in srgb, var(--ink) 22%, var(--surface)); }

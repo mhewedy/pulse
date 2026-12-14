@@ -1,0 +1,20 @@
+/* The top bar: what is being looked at, then the views of it. */
+main > header { display: block; position: relative; margin: 0 -32px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 32px; }
+.logo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 11px; background: var(--accent); color: var(--surface); }
+h1 { font-size: 21px; }
+.filters { margin-left: auto; align-items: center; gap: 12px; }
+.pick { padding: 6px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--tint); font-size: 11px; line-height: 1.4; color: var(--ink-2); }
+.pick select { display: block; min-width: 150px; max-width: 265px; margin: 0; padding: 0; border: 0; background: transparent; font-weight: 600; color: var(--ink); }
+.pick option { background: var(--surface); }
+#sprint-dates:not(:empty)::before { content: '· '; }
+#settings { width: 44px; height: 44px; padding: 0; border-radius: 10px; font-size: 20px; color: var(--ink-2); }
+/* The views sit in the middle, whatever is beside them. */
+.tabs { display: grid; grid-template-columns: 1fr auto 1fr; padding-block: 12px; border-top: 1px solid var(--line); }
+.tabs .views { grid-column: 2; margin: 0; gap: 4px; padding: 4px; border-radius: 12px; }
+.tabs .views button { padding: 7px 22px; border-radius: 9px; }
+.tabs .views button[aria-pressed="true"] { background: var(--accent); color: var(--surface); box-shadow: none; }
+.tabs .views button[aria-pressed="true"] #team-warn { color: inherit; }
+.tabs .status { grid-column: 3; justify-self: end; font-size: 13px; }
+@media (max-width: 900px) { .tabs { grid-template-columns: minmax(0, 1fr); justify-items: center; } .tabs > * { grid-column: 1 !important; justify-self: center !important; } }
+@media (max-width: 1500px) { main > header { margin: 0 -20px 16px; } .topbar { padding-inline: 20px; } }

@@ -1,7 +1,9 @@
-dialog { width: min(440px, 92vw); padding: 24px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 48px rgba(16, 22, 34, .22); }
-/* Every popup: a plain title, one filled button, and the buttons set off below. */
-dialog h2 { margin: 0 0 14px; font-size: 18px; letter-spacing: 0; text-transform: none; color: var(--ink); }
-dialog .actions { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+dialog { width: min(520px, 94vw); padding: 20px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 16px 48px rgba(16, 22, 34, .22); font-size: 14px; }
+/* Every popup: a title with a close button, the issues as cards, and one filled button in a footer. */
+dialog h2 { margin: 0 36px 14px 0; font-size: 18px; letter-spacing: 0; text-transform: none; color: var(--ink); }
+dialog .actions { margin: 16px -20px -20px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--plane); }
+dialog .x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 20px; line-height: 1; color: var(--ink-2); cursor: pointer; }
+dialog .x:hover { background: var(--plane); color: var(--ink); }
 dialog .actions button { padding: 7px 18px; }
 dialog button.primary { font-weight: 600; white-space: nowrap; color: var(--surface); background: var(--accent); border-color: var(--accent); }
 dialog button:disabled { opacity: .5; cursor: default; }
@@ -15,23 +17,7 @@ dialog label { display: block; margin-bottom: 12px; color: var(--ink-2); }
 dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
 .actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
 #person-error, #features-error { margin-right: auto; color: var(--s0); }
-#suggest { width: min(900px, 94vw); }
-#suggest-status { margin: 0 0 12px; font-size: 13px; }
-#drop { width: min(760px, 94vw); }
-#drop-change { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 14px; font-size: 14px; }
-#drop .change { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-#drop .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px; background: var(--tint); font-weight: 600; }
 #drop-warn { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--s1); border-radius: 6px; background: var(--plane); font-size: 13px; }
-#drop-status { margin: 0 0 12px; font-size: 13px; }
-#drop input[type="checkbox"] { margin-top: 2px; }
-#drop tr.off td { opacity: .6; }
-#drop td.ok { color: var(--s4); font-weight: 600; }
-#drop td.bad { color: var(--alert); }
-#drop .actions { margin-top: 0; }
-#drop .scroll { max-height: 45vh; overflow: auto; margin-bottom: 4px; }
-#drop td { padding: 10px 8px; text-align: left; vertical-align: top; font-size: 14px; }
-#drop td:nth-child(2) { white-space: nowrap; }
-#drop tbody tr:last-child td { border-bottom: 0; }
 /* Dragging in the table: the number can be picked up, and the cell under it is outlined. */
 #matrix td button[draggable="true"] { cursor: grab; }
 #matrix td.over { outline: 2px dashed var(--accent); outline-offset: -3px; background: var(--tint); opacity: 1; }
@@ -43,12 +29,6 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 #setup .hint { font-size: 13px; }
 #setup-error { color: var(--alert); }
 #setup-error:empty { display: none; }
-#suggest label { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; color: var(--ink); white-space: nowrap; }
-#suggest select { margin-left: 0; width: 100%; min-width: 170px; max-width: 240px; }
-#suggest td, #suggest th { text-align: left; padding: 12px 8px; vertical-align: top; font-size: 14px; }
-#suggest th { padding: 6px 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); background: var(--plane); }
-#suggest tbody tr:hover { background: none; }
-#suggest tbody tr:last-child td { border-bottom: 0; }
 /* The two choices share a row, and wrap only where there is no room. */
 #drop-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; }
 #drop-fields:has(> label:not([hidden]), #drop-extra > label) { margin-bottom: 8px; padding: 12px 14px; border-radius: 10px; background: var(--plane); }
@@ -68,3 +48,30 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 #drop-extra label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
 #drop-extra input { width: 140px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font: inherit; font-size: 14px; color: var(--ink); }
 #drop-extra select { margin: 0; }
+#send { width: min(520px, 94vw); }
+.items { display: flex; flex-direction: column; gap: 8px; max-height: 45vh; overflow-y: auto; }
+.item { display: flex; gap: 12px; align-items: flex-start; flex: none; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.item > input[type="checkbox"] { flex: none; margin-top: 3px; }
+.item > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.item.off { opacity: .6; }
+.item a { font-weight: 600; white-space: nowrap; }
+.item .note:empty { display: none; }
+.item .note select { margin: 6px 0 0; }
+#drop-change { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.change, .person { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.change { gap: 14px; }
+.person.to { font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px; background: var(--tint); font-weight: 600; }
+#drop-status, #suggest-status, #send-status { margin: 0 0 12px; font-size: 13px; }
+#drop-status:empty, #suggest-status:empty, #send-status:empty { display: none; }
+/* The ⚠ popup says whose issues these are, then offers each a fix in one row. */
+.who-head { display: flex; gap: 12px; align-items: center; margin: 0 36px 14px 0; }
+.who-head h2 { margin: 0; }
+.who-head p { margin: 0; font-size: 13px; }
+.how { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; font-size: 13px; }
+.how select { margin: 0; max-width: 220px; padding: 4px 8px; font-size: 13px; }
+.seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--plane); }
+.seg label { display: block; margin: 0; padding: 3px 10px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
+.seg label:has(:checked) { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(20, 24, 40, .12); }
+.seg label:has(:focus-visible) { outline: 2px solid var(--accent); }
+dialog .seg input[type="radio"] { position: absolute; width: 1px; height: 1px; opacity: 0; }

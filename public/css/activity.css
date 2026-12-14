@@ -1,5 +1,5 @@
 /* Needs attention, and Back with development: both are short lists of issues. */
-.attention { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.attention { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .attention .card { margin: 0; }
 /* Narrower windows: the trend over the two lists, then everything stacks. */
 @media (max-width: 1400px) { .attention { grid-template-columns: repeat(2, minmax(0, 1fr)); } #trend { grid-column: 1 / -1; } }

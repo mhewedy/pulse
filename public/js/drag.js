@@ -1,6 +1,6 @@
 // Dragging a number in the table, or a card on the board: pick the issues, then move and reassign them.
 // A drop changes nothing by itself; only the button in the box that opens does.
-import { $, el, dot, shortName } from './dom.js';
+import { $, el, dot, shortName, avatar } from './dom.js';
 import { movesFor } from './api.js';
 import { FORBIDDEN, stageOf } from './rules.js';
 import { issues, tags, saving } from './state.js';
@@ -55,15 +55,16 @@ export async function openDrop(from, to, refusal) {
   const role = tags[to.id]?.role;
   const verb = moving && assigning ? 'Move and reassign' : moving ? 'Move' : 'Reassign';
 
-  $('drop-title').textContent = from.keys ? `${verb}: ${from.keys.join(', ')}` : `${verb}: ${list.length} issue${list.length === 1 ? '' : 's'} in the cell`;
+  $('drop-title').textContent = verb;
   // What changes, as "was → becomes"; what stays is shown once.
-  const change = (label, was, becomes) => el('span', { className: 'change' },
-    el('span', { className: 'muted' }, label), was, ...(becomes ? [el('span', { className: 'muted' }, '→'), becomes] : []));
-  const chip = (...content) => el('span', { className: 'chip' }, ...content);
-  const status = (name) => chip(dot(stageOf({ status: name })), name);
+  const change = (was, becomes) => el('div', { className: 'change' },
+    was, ...(becomes ? [el('span', { className: 'muted', ariaLabel: 'to' }, '→'), becomes] : []));
+  const person = (who, id, isNew) => el('span', { className: isNew ? 'person to' : 'person' },
+    avatar(id ? who : '?', tags[id]?.role), el('bdi', {}, shortName(who)));
+  const status = (name) => el('span', { className: 'chip' }, dot(stageOf({ status: name })), name);
   $('drop-change').replaceChildren(
-    change('Status', status(from.status), moving && status(to.status)),
-    change('Person', chip(shortName(from.who)), assigning && chip(shortName(to.who))));
+    change(person(from.who, from.id), assigning && person(to.who, to.id, true)),
+    ...(moving ? [change(status(from.status), status(to.status))] : []));
   $('drop-warn').hidden = true;
   $('drop-list').replaceChildren();
   $('drop-resolution-label').hidden = true;
@@ -105,7 +106,7 @@ export async function openDrop(from, to, refusal) {
     const how = usable.length > 1
       ? el('select', { ariaLabel: `Which move for ${issue.key}` }, ...usable.map((m) => el('option', { value: m.id }, m.name)))
       : null;
-    const note = el('td', { className: 'muted' }, ...(how ? [how] : [blocked]));
+    const note = el('div', { className: 'note muted' }, ...(how ? [how] : [blocked]));
     const move = () => usable.find((m) => m.id === how?.value) ?? usable[0];
     return { issue, box, note, blocked, how, move };
   });
@@ -144,14 +145,14 @@ export async function openDrop(from, to, refusal) {
   const movable = rows.filter((r) => !r.blocked).length;
   $('drop-warn').hidden = !FORBIDDEN[role]?.includes(to.status);
   $('drop-warn').textContent = `Note: a ${role} is not expected to hold ${to.status}.`;
-  $('drop-status').textContent = movable
-    ? `Saved to Jira in the background under your name, up to ${MOST} at a time. Follow them on the Pending tab.`
-    : 'None of these can be changed from here.';
-  $('drop-list').replaceChildren(el('tbody', {}, ...rows.map((r) => el('tr', { className: r.blocked ? 'off' : '' },
-    el('td', {}, r.box),
-    el('td', {}, el('a', { href: r.issue.url, target: '_blank', rel: 'noopener noreferrer' }, r.issue.key)),
-    el('td', { dir: 'auto' }, r.issue.summary),
-    r.note))));
+  $('drop-status').textContent = movable ? '' : 'None of these can be changed from here.';
+  $('drop-list').replaceChildren(...rows.map((r) => el('div', { className: r.blocked ? 'item off' : 'item' },
+    r.box,
+    el('div', {},
+      el('div', {}, el('a', { href: r.issue.url, target: '_blank', rel: 'noopener noreferrer' }, r.issue.key),
+        el('span', { className: 'muted' }, ` · ${from.status}`)),
+      el('div', { dir: 'auto' }, r.issue.summary),
+      r.note))));
   $('drop-go').hidden = !movable;
   update();
   $('drop-go').onclick = () => send(chosen(), { from, to, moving });

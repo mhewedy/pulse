@@ -53,15 +53,13 @@ function openSend() {
   const list = chosen();
   if (!list.length) return;
   const along = issues.filter((i) => ticked.has(i.parent)).length;
-  $('send-title').textContent = `Move ${count(list.length)} to ${name}`;
-  $('send-status').textContent = [
-    'Saved to Jira in the background under your name.',
-    along ? `${along} sub-task${along === 1 ? ' goes' : 's go'} along with ${along === 1 ? 'its' : 'their'} parent.` : '',
-  ].join(' ').trim();
-  $('send-list').replaceChildren(el('tbody', {}, ...list.map((i) => el('tr', {},
-    el('td', {}, el('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, i.key)),
-    el('td', { dir: 'auto' }, i.summary),
-    el('td', { className: 'muted' }, i.status)))));
+  $('send-title').textContent = `Move to ${name}`;
+  $('send-status').textContent = along ? `${along} sub-task${along === 1 ? ' goes' : 's go'} along with ${along === 1 ? 'its' : 'their'} parent.` : '';
+  $('send-list').replaceChildren(...list.map((i) => el('div', { className: 'item' },
+    el('div', {},
+      el('div', {}, el('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, i.key),
+        el('span', { className: 'muted' }, ` · ${i.status}`)),
+      el('div', { dir: 'auto' }, i.summary)))));
   $('send-go').disabled = false;
   $('send-go').textContent = 'Move';
   $('send-go').onclick = () => send(to, name, list);

@@ -13,31 +13,32 @@
 <link rel="stylesheet" href="/css/project.css">
 <link rel="stylesheet" href="/css/pending.css">
 <link rel="stylesheet" href="/css/look.css">
+<link rel="stylesheet" href="/css/header.css">
 </head>
 <body>
 <main>
   <header>
     <div id="loading" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"></div>
-    <div>
+    <div class="topbar">
+      <span class="logo"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 14h6l4-9 5 19 3-10h6"/></svg></span>
       <h1>Pulse</h1>
+      <div class="filters">
+        <div class="pick"><label for="project">Project</label><select id="project" disabled></select></div>
+        <div class="pick" id="sprint-pick"><div><label for="sprint">Sprint</label> <span id="sprint-dates" aria-live="polite"></span></div><select id="sprint" disabled></select></div>
+        <button type="button" class="plain" id="settings" aria-label="Jira settings" title="Jira settings" hidden>&#9881;</button>
+      </div>
+    </div>
+    <div class="topbar tabs">
+      <nav class="views" aria-label="View">
+        <button type="button" data-view="overview">Overview</button>
+        <button type="button" data-view="board">Board <span id="team-warn" hidden></span></button>
+        <button type="button" data-view="project">Project</button>
+        <button type="button" data-view="pending">Pending <span id="pending-count" hidden></span></button>
+      </nav>
       <div class="status">
         <div class="muted" id="updated" aria-live="polite"></div>
         <button type="button" class="link" id="refresh" hidden>Refresh</button>
       </div>
-    </div>
-    <nav class="views" aria-label="View">
-      <button type="button" data-view="overview">Overview</button>
-      <button type="button" data-view="board">Board <span id="team-warn" hidden></span></button>
-      <button type="button" data-view="project">Project</button>
-      <button type="button" data-view="pending">Pending <span id="pending-count" hidden></span></button>
-    </nav>
-    <div class="filters">
-      <div class="scope">
-      <label>Project <select id="project" disabled></select></label>
-      <label id="sprint-pick">Sprint <select id="sprint" disabled></select></label>
-      <span id="sprint-dates" aria-live="polite"></span>
-      </div>
-      <button type="button" class="plain" id="settings" hidden>Jira settings</button>
     </div>
   </header>
 
@@ -98,13 +99,17 @@
         <input id="board-search" type="search" placeholder="Search key or title" aria-label="Search key or title">
         <kbd aria-hidden="true">Ctrl F</kbd>
       </span>
-      <label>Person <select id="board-person"></select></label>
-      <label>Type <select id="board-type"></select></label>
-      <label><input type="checkbox" id="board-group"> Group by person</label>
-      <span class="muted" id="board-count"></span>
+      <details id="board-filter">
+        <summary>Filter</summary>
+        <div>
+          <label>Person <select id="board-person"></select></label>
+          <label>Type <select id="board-type"></select></label>
+          <label class="tick"><input type="checkbox" id="board-group"> Group by person</label>
+        </div>
+      </details>
       <button type="button" class="link" id="board-reset" hidden>Reset filters</button>
+      <span id="board-count"></span>
       <button type="button" class="link" id="pick-all" hidden></button>
-      <span class="muted hint">Drag or click a card to move it</span>
     </div>
     </div>
     <div id="as-cards">
@@ -152,9 +157,9 @@
 <div id="info" role="status" hidden></div>
 
 <dialog id="suggest" aria-labelledby="suggest-title">
-  <h2 id="suggest-title"></h2>
+  <div class="who-head"><span id="suggest-who"></span><div><h2 id="suggest-title"></h2><p class="muted" id="suggest-why"></p></div></div>
   <p class="muted" id="suggest-status" role="status"></p>
-  <div class="scroll"><table id="suggest-list"></table></div>
+  <div id="suggest-list" class="items"></div>
   <div class="actions"><button type="button" class="plain" id="suggest-close">Cancel</button>
     <button type="button" class="plain primary" id="suggest-go">Save</button></div>
 </dialog>
@@ -174,7 +179,7 @@
 <dialog id="send" aria-labelledby="send-title">
   <h2 id="send-title"></h2>
   <p class="muted" id="send-status" role="status"></p>
-  <div class="scroll"><table id="send-list"></table></div>
+  <div id="send-list" class="items"></div>
   <div class="actions">
     <button type="button" class="plain" id="send-close">Cancel</button>
     <button type="button" class="plain primary" id="send-go"></button>
@@ -191,7 +196,7 @@
     <label id="drop-version-label" title="For issues without one; Jira may refuse the move otherwise" hidden>Fix version <select id="drop-version"></select></label>
     <div id="drop-extra"></div>
   </div>
-  <div class="scroll"><table id="drop-list"></table></div>
+  <div id="drop-list" class="items"></div>
   <div class="actions">
     <button type="button" class="plain" id="drop-close">Cancel</button>
     <button type="button" class="plain primary" id="drop-go"></button>
