@@ -161,7 +161,8 @@ export async function loadActivity(project, sprintId) {
   const all = [];
   let page;
   do {
-    page = await jira(`/rest/api/2/search?jql=${jql}&startAt=${all.length}&maxResults=100&expand=changelog&fields=status,created,assignee,reporter`);
+    // Jira is slow to send change history, and nothing on the page waits for it, so it gets longer than usual.
+    page = await jira(`/rest/api/2/search?jql=${jql}&startAt=${all.length}&maxResults=100&expand=changelog&fields=status,created,assignee,reporter`, 1, 120_000);
     all.push(...page.issues);
   } while (all.length < page.total && page.issues.length);
 

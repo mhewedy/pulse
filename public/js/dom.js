@@ -15,8 +15,10 @@ export const countBy = (list, field) => list.reduce((m, i) => m.set(i[field], (m
 export const dot = (stage) => el('span', { className: 'dot', style: `background:var(--s${stage})` });
 
 export function notice(message) {
-  $('notice').hidden = !message;
-  $('notice').textContent = message ?? '';
+  const box = $('notice');
+  box.hidden = !message;
+  const close = el('button', { type: 'button', ariaLabel: 'Close', title: 'Close', onclick: () => { box.hidden = true; } }, '×');
+  box.replaceChildren(...(message ? [el('span', {}, message), close] : []));
 }
 
 // A circle with initials, from the Latin part of a name that may continue in Arabic.

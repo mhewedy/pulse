@@ -36,4 +36,6 @@ select:hover, button.plain:hover { border-color: var(--accent); }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; }
 section, .grid { margin-top: 16px; }
-#notice { margin-bottom: 16px; border-left: 4px solid var(--s1); }
+#notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-block: 12px; border-left: 4px solid var(--s1); }
+#notice button { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 20px; line-height: 1; color: var(--ink-2); cursor: pointer; }
+#notice button:hover { background: var(--plane); color: var(--ink); }

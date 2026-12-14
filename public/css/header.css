@@ -18,5 +18,8 @@ main > header { display: block; position: relative; margin: 0 -32px 16px; backgr
 .status #updated { min-height: 0; font-size: 12px; }
 button.icon { width: 30px; height: 30px; padding: 0; font-size: 16px; line-height: 1; color: var(--ink-2); }
 button.icon:disabled { opacity: .45; cursor: default; }
+/* Stays in view while the page scrolls: over the board and its filter list, under the "i" explanations.
+   Not in a narrow window, where the three stacked lines would take too much of it. */
+@media (min-width: 1151px) { main > header { position: sticky; top: 0; z-index: 6; } html { scroll-padding-top: 60px; } }
 @media (max-width: 1500px) { main > header { margin: 0 -20px 16px; } .topbar { padding-inline: 20px; } }
 @media (max-width: 1150px) { .topbar { grid-template-columns: minmax(0, 1fr); justify-items: center; } .topbar > * { grid-column: 1; justify-self: center; } .topbar .views { grid-column: 1; } .status { grid-column: 1; justify-self: center; } .side { flex-wrap: wrap; justify-content: center; } }
