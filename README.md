@@ -68,6 +68,8 @@ npm start
 
 Everything the dashboard stores is in one SQLite database outside this folder, `%LOCALAPPDATA%\sprint-dashboard\dashboard.db` (`~/.config/sprint-dashboard/` elsewhere). The token in it is encrypted (AES-256-GCM) with a key file beside it, so a copied database alone is useless. Anything running as you can still read both. To listen on another port, set the `PORT` environment variable.
 
+To try changes without touching a real Jira, run `node scripts/fake-jira.mjs` and open http://localhost:8797. It starts a made-up Jira and a Pulse connected to it, with its data in a temporary folder.
+
 ## Always on (Windows, no admin needed)
 
 A scheduled task named **Sprint Dashboard** runs `keep-running.mjs` when you log in. It starts the server again if it stops or when `server.mjs` or anything in `server/` changes, and writes to `server.log`. You don't need `npm start` while it is on.
@@ -122,6 +124,22 @@ Run these from this folder:
 - No project is selected on first visit. The browser remembers your last project, and the last sprint you picked in each project.
 - Until you pick a sprint, it defaults to the one with "Current" in its name, otherwise the active one.
 - The database is not synced with this folder, so back it up yourself if your roles and notes matter. Earlier versions kept `people.db` here: it is copied into the database on first start and can then be deleted.
+
+## For AI agents: try changes on the fake Jira
+
+Never try a change against a real Jira: reassigning, moving and creating write to it. Use the made-up one instead.
+
+```sh
+node scripts/fake-jira.mjs
+```
+
+- It runs until stopped, so start it in the background, and stop only the process you started.
+- Pulse is at http://localhost:8797, already connected to the fake Jira at http://127.0.0.1:8798. No token or setup is needed, and your own data is not touched.
+- If those ports are taken, set `PORT` and `FAKE_PORT`. Set `KEEP=1` to keep the data from the last run, such as to check what survives a restart.
+- It holds project `ORB`, one sprint, Alex Rivera (`arivera`) and Sam Lee (`slee`), and issues `ORB-1` to `ORB-3`. To reassign to someone, first give them a role: click their name under Board, Counts.
+- Some things fail on purpose: the first reassign hits the rate limit and waits 20 seconds, `ORB-3` cannot be reassigned, its move to Done asks for a reason, and a new issue with "refuse" in its title is turned down.
+- Each write it receives is printed as a `WRITE` line.
+- It answers only the calls these need. If Pulse starts calling another, add it to `scripts/fake-jira.mjs`.
 
 ## Licence
 
