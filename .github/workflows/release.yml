@@ -1,6 +1,8 @@
 # Builds the desktop app for Windows, Mac and Linux.
 # A tag such as v0.1.0 also publishes the builds as a GitHub release. "Run workflow" only builds,
 # leaving the files on the run's page to try.
+# Mac builds separately and is added to the release afterwards: its machines can keep a run waiting
+# for hours, which must not hold up Windows, Linux or the update.
 name: Release
 
 on:
@@ -18,7 +20,6 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, name: windows, arch: x64 }
-          - { os: macos-latest, name: mac, arch: 'x64,arm64' }
           - { os: ubuntu-latest, name: linux, arch: x64 }
     runs-on: ${{ matrix.os }}
     steps:
@@ -36,15 +37,6 @@ jobs:
       - name: Zip (Windows)
         if: matrix.name == 'windows'
         run: Compress-Archive -Path dist/Pulse-win32-x64 -DestinationPath Pulse-windows-x64.zip
-      - name: Sign and zip (Mac)
-        if: matrix.name == 'mac'
-        # An ad-hoc signature, without which Apple silicon calls a downloaded app damaged.
-        run: |
-          for arch in x64 arm64; do
-            app="dist/Pulse-darwin-$arch/Pulse.app"
-            codesign --force --deep --sign - "$app"
-            ditto -c -k --keepParent "$app" "Pulse-mac-$arch.zip"
-          done
       - name: Zip (Linux)
         if: matrix.name == 'linux'
         run: tar -czf Pulse-linux-x64.tar.gz -C dist Pulse-linux-x64
@@ -75,5 +67,42 @@ jobs:
         with:
           merge-multiple: true
       - run: gh release create "$GITHUB_REF_NAME" Pulse-* pulse-app.json.gz --repo "$GITHUB_REPOSITORY" --title "Pulse $GITHUB_REF_NAME" --generate-notes --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  mac:
+    needs: [build, release]
+    # "Run workflow" skips the release, and Mac should still build then.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.release.result != 'failure' }}
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: |
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then export APP_VERSION="${GITHUB_REF_NAME#v}"; fi
+          node scripts/pack.mjs 'x64,arm64'
+      - name: Sign and zip
+        # An ad-hoc signature, without which Apple silicon calls a downloaded app damaged.
+        run: |
+          for arch in x64 arm64; do
+            app="dist/Pulse-darwin-$arch/Pulse.app"
+            codesign --force --deep --sign - "$app"
+            ditto -c -k --keepParent "$app" "Pulse-mac-$arch.zip"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: Pulse-mac-*.zip
+          if-no-files-found: error
+      - name: Add to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release upload "$GITHUB_REF_NAME" Pulse-mac-*.zip --repo "$GITHUB_REPOSITORY" --clobber
         env:
           GH_TOKEN: ${{ github.token }}

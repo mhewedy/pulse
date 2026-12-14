@@ -43,7 +43,7 @@ An update is code that runs on your computer, so whoever can publish a release o
 
 ### Releases
 
-Pushing a tag that starts with `v` builds the app for Windows, macOS (Intel and Apple silicon) and Linux on GitHub, and publishes them as a release:
+Pushing a tag that starts with `v` builds the app for Windows, macOS (Intel and Apple silicon) and Linux on GitHub, and publishes them as a release. Windows, Linux and the in-app update are published first; the Mac builds are added to the release when they are ready:
 
 ```
 git tag v0.1.0
