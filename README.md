@@ -66,7 +66,7 @@ npm start
 2. Open http://localhost:8787.
 3. On first run, enter your Jira address and a personal access token. They are checked with Jira before being saved. The gear button at the top changes them later.
 
-Everything the dashboard stores is in one SQLite database outside this folder, `%LOCALAPPDATA%\sprint-dashboard\dashboard.db` (`~/.config/sprint-dashboard/` elsewhere). The token in it is encrypted (AES-256-GCM) with a key file beside it, so a copied database alone is useless. Anything running as you can still read both. To listen on another port, set the `PORT` environment variable.
+Everything the dashboard stores is in one SQLite database outside this folder, `%LOCALAPPDATA%\pulse\dashboard.db` (`~/.config/pulse/` elsewhere). The token in it is encrypted (AES-256-GCM) with a key file beside it, so a copied database alone is useless. Anything running as you can still read both. To listen on another port, set the `PORT` environment variable.
 
 To try changes without touching a real Jira, run `node scripts/fake-jira.mjs` and open http://localhost:8797. It starts a made-up Jira and a Pulse connected to it, with its data in a temporary folder.
 
