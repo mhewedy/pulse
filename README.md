@@ -14,6 +14,10 @@ All names and issues shown are made up.
 
 ![Board: cards](docs/board-cards.png)
 
+### Board: grouped by person
+
+![Board: grouped by person](docs/board-grouped.png)
+
 ### Board: counts
 
 ![Board: counts](docs/board-counts.png)
