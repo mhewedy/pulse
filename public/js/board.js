@@ -165,10 +165,15 @@ export function renderBoard(statuses) {
     : [row('lane', ...statuses.map((s) => column(s, inStatus.get(s))))];
 
   board.classList.toggle('grouped', grouped);
-  board.replaceChildren(head, ...lanes);
+  $('board-heads').replaceChildren(head);
+  board.replaceChildren(...lanes);
   for (const stack of board.querySelectorAll('.stack-of')) stack.scrollTop = scrolled.get(stack.dataset.at) ?? 0;
   board.scrollLeft = sideways;
+  $('board-heads').scrollLeft = board.scrollLeft;
 }
+
+// The names stay at the top of the window, outside the board, so they follow its sideways scroll.
+$('board').onscroll = () => { $('board-heads').scrollLeft = $('board').scrollLeft; };
 
 // One card up close: where to move it and whom to give it to.
 function openCard(issue) {
@@ -187,7 +192,7 @@ function openCard(issue) {
   $('card-summary').textContent = issue.summary;
 
   const status = $('card-status');
-  const statuses = [...$('board').querySelectorAll('.board-head span:not(.dot)')].map((n) => n.textContent);
+  const statuses = [...$('board-heads').querySelectorAll('.board-head span:not(.dot)')].map((n) => n.textContent);
   status.replaceChildren(...statuses.map((s) => el('option', { value: s, selected: s === issue.status }, s)));
   const person = $('card-person');
   person.replaceChildren(

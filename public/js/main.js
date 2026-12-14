@@ -341,6 +341,9 @@ $('refresh').onclick = async () => {
 };
 // In the desktop app the header is the title bar too, and leaves room for the window's buttons.
 if (navigator.windowControlsOverlay?.visible) document.documentElement.classList.add('titled');
+// What stays pinned under the header needs its height, which changes with the window.
+const banner = document.querySelector('main > header');
+new ResizeObserver(() => document.documentElement.style.setProperty('--header', `${banner.offsetHeight}px`)).observe(banner);
 loadTags();
 startPending();
 

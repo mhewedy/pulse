@@ -33,8 +33,12 @@
 #board-filter input[type="checkbox"] { accent-color: var(--accent); vertical-align: -2px; }
 
 #board { overflow-x: auto; }
+/* The status names stay under the header while the cards scroll beneath them. */
+#board-heads { position: sticky; top: var(--header, 66px); z-index: 4; overflow: hidden; margin-top: 10px; padding: 6px 0; background: var(--plane); }
+/* A narrow window's header scrolls away, all but the desktop app's title strip. */
+@media (max-width: 1150px) { #board-heads { top: 0; } .titled #board-heads { top: env(titlebar-area-height, 0px); } }
 .board-head, .lane { display: grid; gap: 8px; min-width: min-content; }
-.board-head { margin: 16px 0 6px; font-size: 13px; font-weight: 600; }
+.board-head { font-size: 13px; font-weight: 600; }
 .board-head > div { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 10px; border-radius: 10px; background: var(--surface); }
 .board-head span:not(.dot) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .board-head b { margin-left: auto; padding: 0 9px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 28%, var(--surface)); color: var(--ink); }
