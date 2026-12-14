@@ -22,6 +22,7 @@ async function send(method, path, value) {
 
 export const put = (path, value) => send('PUT', path, value);
 export const post = (path, value) => send('POST', path, value);
+export const remove = (path) => send('DELETE', path, {});
 
 // What Jira lets each of these issues do from the status they are in: { key: moves }.
 export async function movesFor(list, status) {

@@ -10,7 +10,39 @@ export let activity = null; // status changes per issue, which arrive after the 
 export let features = null; // this project's feature words, null until loaded
 export let selection = null; // { who, statuses, label, only }: the issue list that is open
 
-export const setIssues = (value) => { issues = value; };
+// What is shown is Jira's answer with the changes on their way there already applied.
+let loaded = []; // as Jira last answered
+let readAt = 0; // and when
+let changes = []; // reassigns and moves, waiting, failed or just saved
+
+// Whether Jira was read before the change was saved, so its answer may not have it yet.
+const ahead = ({ state, savedAt }) => state !== 'saved' || savedAt > readAt;
+
+// A change being sent, or waiting to be.
+export const saving = (issue) => issue.unsaved === 'waiting' || issue.unsaved === 'saving';
+
+function apply(issue, change) {
+  const { key, from, to, state, moved, sprint } = change;
+  if (key !== issue.key || !ahead(change)) return issue;
+  // One on its way out of the sprint is left out altogether; only a refused one is marked.
+  if (sprint) return state === 'failed' ? { ...issue, unsaved: state } : issue;
+  if (state === 'failed') return { ...issue, unsaved: state, ...(moved ? { status: to.status } : {}) };
+  return {
+    ...issue,
+    unsaved: state === 'saved' ? undefined : state,
+    status: to.status === from.status ? issue.status : to.status,
+    ...(to.id === from.id ? {} : { assignee: to.who, assigneeId: to.id, assigneeKey: to.key }),
+  };
+}
+
+function show() {
+  const gone = new Set(changes.filter((c) => c.sprint && c.state !== 'failed' && ahead(c) && c.sprint.to !== $('sprint').value)
+    .map((c) => c.key));
+  issues = loaded.filter((i) => !gone.has(i.key) && !gone.has(i.parent)).map((issue) => changes.reduce(apply, issue));
+}
+
+export const setIssues = (value, at = Date.now()) => { loaded = value; readAt = at; show(); };
+export const setChanges = (value) => { changes = value; show(); };
 export const setSprints = (value) => { sprints = value; };
 export const setMembers = (value) => { members = value; };
 export const setTags = (value) => { tags = value; };

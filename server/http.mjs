@@ -1,11 +1,11 @@
 // Request and response helpers.
 import { HOSTS } from './config.mjs';
 
-export async function readJson(req) {
+export async function readJson(req, limit = 4000) {
   let body = '';
   for await (const chunk of req) {
     body += chunk;
-    if (body.length > 4000) throw new Error('Request too large');
+    if (body.length > limit) throw new Error('Request too large');
   }
   return JSON.parse(body);
 }

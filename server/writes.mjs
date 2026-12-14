@@ -7,12 +7,22 @@ import { ROLES, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from 
 import { json, readJson, mayWrite } from './http.mjs';
 
 // Jira reports a problem with a field under the field's id, so name the field in the message.
-async function refused(res, reply, fields = {}, more = () => ({})) {
+async function reasonIn(reply, fields = {}) {
   const detail = await reply.json().catch(() => ({}));
   const byField = Object.entries(detail.errors ?? {}).map(([id, text]) => `${fields[id]?.name ?? id}: ${text}`);
   const reason = [...(detail.errorMessages ?? []), ...byField].join(' ');
   const fallback = reply.status === 429 ? 'Rate limit reached; try again in a minute.' : `Jira returned ${reply.status}.`;
-  json(res, 502, { error: reason || fallback, ...(reply.status === 400 ? more(detail) : {}) });
+  return { message: reason || fallback, detail };
+}
+
+const refused = async (res, reply) => json(res, 502, { error: (await reasonIn(reply)).message });
+
+// Why a change was not made: "ask" lists what Jira wants filled in, "busy" means try later.
+const stop = (message, more) => { throw Object.assign(new Error(message), more); };
+
+async function stopOn(reply, fields, asks = () => undefined) {
+  const { message, detail } = await reasonIn(reply, fields);
+  stop(message, { busy: reply.status === 429, ask: reply.status === 400 ? asks(detail) : undefined });
 }
 
 // The address as it will be stored, or null. Plain http is accepted only for this machine.
@@ -52,19 +62,18 @@ export async function putSettings(req, res) {
   json(res, 200, { user });
 }
 
-export async function moveIssue(req, res, key) {
-  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
-  const { from, id, resolution, fixVersion, extra } = (await readJson(req).catch(() => null)) ?? {};
-  if (typeof from !== 'string' || typeof id !== 'string') return json(res, 400, { error: 'Invalid request' });
-
+export async function moveStatus(key, { from, to, id, resolution, fixVersion, extra }) {
   // Read the issue as it is now, so a move is never made from out-of-date information.
   const issue = await jira(`/rest/api/2/issue/${key}?fields=status,fixVersions&expand=transitions.fields`);
-  if (issue.fields.status.name !== from) {
+  const now = issue.fields.status.name;
+  // Already there, as when Pulse stopped between Jira making the move and hearing of it.
+  if (now === to) return;
+  if (now !== from) {
     forgetIssues();
-    return json(res, 409, { error: `It is now in ${issue.fields.status.name}, not ${from}. Nothing was changed.` });
+    stop(`It is now in ${now}, not ${from}. Nothing was changed.`);
   }
   const move = movesFrom(issue.transitions ?? []).find((m) => m.id === id);
-  if (!move) return json(res, 409, { error: `Jira no longer allows that move from ${from}. Nothing was changed.` });
+  if (!move) stop(`Jira no longer allows that move from ${from}. Nothing was changed.`);
   const screen = issue.transitions.find((t) => t.id === move.id).fields ?? {};
 
   // Values asked for after an earlier refusal. Only fields on this move's screen are taken.
@@ -72,9 +81,7 @@ export async function moveIssue(req, res, key) {
   for (const [field, typed] of Object.entries(extra ?? {})) {
     const ask = Object.hasOwn(screen, field) ? askFor(field, screen[field]) : null;
     const value = ask ? jiraValue(ask, typed) : undefined;
-    if (value === undefined) {
-      return json(res, 409, { error: `That is not a valid ${ask?.name ?? field}. Nothing was changed.`, ask: ask ? [ask] : [] });
-    }
+    if (value === undefined) stop(`That is not a valid ${ask?.name ?? field}. Nothing was changed.`, { ask: ask ? [ask] : [] });
     given[field] = value;
   }
   // A fix version the issue already has is kept.
@@ -84,16 +91,16 @@ export async function moveIssue(req, res, key) {
     && !Object.hasOwn(given, field) && !(field === 'resolution' && move.resolutions));
   if (missing.length) {
     const asks = missing.map(([field, f]) => askFor(field, f));
-    if (asks.some((a) => !a)) return json(res, 409, { error: 'This move needs details that can only be filled in Jira.' });
-    return json(res, 409, { error: `Fill in ${asks.map((a) => a.name).join(', ')}. Nothing was changed.`, ask: asks });
+    if (asks.some((a) => !a)) stop('This move needs details that can only be filled in Jira.');
+    stop(`Fill in ${asks.map((a) => a.name).join(', ')}. Nothing was changed.`, { ask: asks });
   }
   if (move.resolutions && !given.resolution && !move.resolutions.some((r) => r.id === resolution)) {
-    return json(res, 409, { error: 'Pick a resolution Jira offers for this move. Nothing was changed.' });
+    stop('Pick a resolution Jira offers for this move. Nothing was changed.');
   }
 
   const version = fixVersion && !issue.fields.fixVersions?.length ? fixVersion : null;
   if (version && !move.versions?.some((v) => v.id === version)) {
-    return json(res, 409, { error: 'Pick a fix version Jira offers for this move. Nothing was changed.' });
+    stop('Pick a fix version Jira offers for this move. Nothing was changed.');
   }
   // The estimate is saved on the issue first, as Jira does not reliably take it with a move.
   const { timetracking, ...rest } = given;
@@ -104,31 +111,27 @@ export async function moveIssue(req, res, key) {
   };
   if (timetracking) {
     const saved = await write('PUT', `/rest/api/2/issue/${key}`, { fields: { timetracking } });
-    if (!saved.ok) return refused(res, saved, screen, () => ({ ask: [askFor('timetracking', screen.timetracking)] }));
+    if (!saved.ok) await stopOn(saved, screen, () => [askFor('timetracking', screen.timetracking)]);
     console.log(`Set the estimate of ${key} to ${timetracking.originalEstimate}`);
     forgetIssues();
   }
   const reply = await write('POST', `/rest/api/2/issue/${key}/transitions`,
     { transition: { id: move.id }, fields: Object.keys(fields).length ? fields : undefined });
   const settled = new Set([...(move.resolutions ? ['resolution'] : []), ...(version ? ['fixVersions'] : [])]);
-  if (!reply.ok) return refused(res, reply, screen, (detail) => ({ ask: wanted(screen, detail, settled) }));
+  if (!reply.ok) await stopOn(reply, screen, (detail) => wanted(screen, detail, settled));
   console.log(`Moved ${key} from ${from} to ${move.to}`);
   forgetIssues();
-  json(res, 200, { ok: true });
 }
 
-export async function assignIssue(req, res, key) {
-  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
-  const username = (await readJson(req).catch(() => null))?.username;
-  // Limited to people you have tagged, so a stray request cannot hand an issue to anyone else.
-  if (typeof username !== 'string' || !allPeople()[username]?.role) {
-    return json(res, 400, { error: 'Tag this person before assigning to them.' });
-  }
+// Limited to people you have tagged, so a stray request cannot hand an issue to anyone else.
+export const assignable = (username) => Boolean(allPeople()[username]?.role);
+
+export async function assign(key, username) {
+  if (!assignable(username)) stop('Tag this person before assigning to them.');
   const reply = await write('PUT', `/rest/api/2/issue/${key}/assignee`, { name: username });
-  if (!reply.ok) return refused(res, reply);
+  if (!reply.ok) await stopOn(reply);
   console.log(`Assigned ${key} to ${username}`);
   forgetIssues();
-  json(res, 200, { ok: true });
 }
 
 // A new issue on the sprint, for one person, moved to the status of the column it was asked in.
@@ -172,18 +175,12 @@ export async function createIssue(req, res, project, sprint) {
 }
 
 // Into another sprint, or out of every sprint into the backlog. Jira takes 50 at a time.
-export async function moveToSprint(req, res) {
-  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
-  const { to, keys } = (await readJson(req).catch(() => null)) ?? {};
-  const wanted = Array.isArray(keys) && keys.length > 0 && keys.length <= 50
-    && keys.every((k) => typeof k === 'string' && /^[A-Z][A-Z0-9_]*-\d+$/.test(k));
-  if (!wanted || typeof to !== 'string' || !/^(backlog|\d{1,10})$/.test(to)) return json(res, 400, { error: 'Invalid request' });
+export async function toSprint(to, keys) {
   const path = to === 'backlog' ? '/rest/agile/1.0/backlog/issue' : `/rest/agile/1.0/sprint/${to}/issue`;
   const reply = await write('POST', path, { issues: keys });
-  if (!reply.ok) return refused(res, reply);
+  if (!reply.ok) await stopOn(reply);
   console.log(`Moved ${keys.join(', ')} to ${to === 'backlog' ? 'the backlog' : `sprint ${to}`}`);
   forgetIssues();
-  json(res, 200, { ok: true });
 }
 
 export async function putHidden(req, res, project, username) {

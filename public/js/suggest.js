@@ -1,9 +1,9 @@
 // The ⚠ popup: fix an issue by reassigning it or moving its status.
 import { $, el } from './dom.js';
-import { get, put, movesFor } from './api.js';
+import { get, movesFor } from './api.js';
 import { ORDER, FORBIDDEN, breaksRule, behindSubtasks, flagged } from './rules.js';
-import { issues, members, tags, render } from './state.js';
-import { openDrop } from './drag.js';
+import { issues, members, tags, saving } from './state.js';
+import { queue } from './pending.js';
 
 // Tagged people with a role, with how many unfinished issues each holds in this sprint.
 function candidates(role) {
@@ -75,7 +75,7 @@ let suggestion = 0;
 
 export async function openSuggestion(who, status) {
   const request = ++suggestion;
-  const list = issues.filter((i) => i.assignee === who && i.status === status && flagged(i));
+  const list = issues.filter((i) => i.assignee === who && i.status === status && flagged(i) && !saving(i));
   if (!list.length) return;
   const unassigned = !list[0].assigneeId;
   const role = tags[list[0].assigneeId]?.role;
@@ -84,6 +84,7 @@ export async function openSuggestion(who, status) {
     ? `${list.length} unassigned in ${status}`
     : `${list.length} in ${status} with ${who}${role ? ` (${role})` : ''}`;
   $('suggest-list').replaceChildren();
+  $('suggest-go').hidden = true;
   $('suggest-status').textContent = 'Reading issue history and allowed moves…';
   $('suggest').showModal();
 
@@ -108,10 +109,31 @@ export async function openSuggestion(who, status) {
   const people = needed ? candidates(needed) : [];
   if (needed && !people.length) problems.push(`No one is tagged ${needed} yet, so reassigning is not offered.`);
   const suggested = people.length ? suggestPeople(list.filter(breaksRule), people, history) : new Map();
-  $('suggest-status').textContent = [...problems, 'Nothing changes until you press the button. Each press changes that one issue in Jira.'].join(' ');
+  $('suggest-status').textContent = [...problems, 'Nothing changes until you press Save. The ticked issues are then saved to Jira in the background.'].join(' ');
+  const rows = list.map((issue) => row(issue, suggested.get(issue.key), people, moves[issue.key] ?? [], history[issue.key]));
   $('suggest-list').replaceChildren(
-    el('thead', {}, el('tr', {}, ...['Issue', 'Summary', 'Do', 'To', 'Why', ''].map((h) => el('th', {}, h)))),
-    el('tbody', {}, ...list.map((issue) => row(issue, suggested.get(issue.key), people, moves[issue.key] ?? [], history[issue.key]))));
+    el('thead', {}, el('tr', {}, ...['', 'Issue', 'Summary', 'Do', 'To', 'Why'].map((h) => el('th', {}, h)))),
+    el('tbody', {}, ...rows.map((r) => r.line)));
+
+  const ticked = () => rows.filter((r) => r.box.checked && !r.box.disabled);
+  const ready = () => { $('suggest-go').disabled = !ticked().length; };
+  $('suggest-list').onchange = ready;
+  $('suggest-go').hidden = !rows.some((r) => !r.box.disabled);
+  $('suggest-go').onclick = () => save(ticked().map((r) => r.change()));
+  ready();
+}
+
+// Hands the ticked changes to the queue and closes; the Pending tab follows them from there.
+async function save(changes) {
+  $('suggest-go').disabled = true;
+  try {
+    // The server takes 50 at a time.
+    for (let n = 0; n < changes.length; n += 50) await queue(changes.slice(n, n + 50));
+    $('suggest').close();
+  } catch (e) {
+    $('suggest-go').disabled = false;
+    $('suggest-status').textContent = `Not saved. ${e.message}`;
+  }
 }
 
 function row(issue, assignee, people, moves, past) {
@@ -125,7 +147,8 @@ function row(issue, assignee, people, moves, past) {
 
   const choice = el('select', { ariaLabel: `New value for ${issue.key}` });
   const why = el('td', { className: 'muted' });
-  const act = el('td', {});
+  // Ticked to start with, wherever something can be done from here.
+  const box = el('input', { type: 'checkbox', checked: Boolean(start), ariaLabel: `Save ${issue.key}` });
   let action = start;
   let suggestedValue = '';
   let reason = '';
@@ -143,69 +166,42 @@ function row(issue, assignee, people, moves, past) {
     update();
   };
   const update = () => {
-    why.textContent = action === start && choice.value === suggestedValue ? reason : 'your choice';
     const inJira = action === 'move' && moves.find((m) => m.id === choice.value)?.needsFields;
-    act.replaceChildren(inJira
+    box.disabled = Boolean(inJira);
+    why.replaceChildren(inJira
       ? el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira')
-      : applyButton(issue, action, choice, people, moves, controls));
+      : action === start && choice.value === suggestedValue ? reason : 'your choice');
   };
-  const controls = [choice];
   const actions = allowed.map(([value, label]) => {
     const radio = el('input', { type: 'radio', name: `do-${issue.key}`, checked: value === action });
     radio.onchange = () => { action = value; show(); };
-    controls.push(radio);
     return el('label', {}, radio, label);
   });
   choice.onchange = update;
   if (action) show();
-  else why.textContent = 'nothing can be done from here';
+  else {
+    why.textContent = 'nothing can be done from here';
+    box.disabled = true;
+  }
 
-  return el('tr', {},
+  // What the queue is told when this row is ticked and saved.
+  const change = () => {
+    const from = { who: issue.assignee, id: issue.assigneeId ?? null, status: issue.status };
+    const person = action === 'assign' && people.find((p) => p.id === choice.value);
+    const to = person
+      ? { who: person.name, id: person.id, status: issue.status, key: person.key }
+      : { ...from, status: moves.find((m) => m.id === choice.value).to };
+    return { key: issue.key, summary: issue.summary, url: issue.url, from, to, move: person ? null : { id: choice.value } };
+  };
+
+  const line = el('tr', {},
+    el('td', {}, box),
     el('td', {}, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer', style: 'white-space:nowrap' }, issue.key)),
     el('td', { dir: 'auto' }, issue.summary),
     el('td', {}, ...actions),
     el('td', {}, ...(action ? [choice] : [])),
-    why,
-    act);
-}
-
-function applyButton(issue, action, choice, people, moves, controls) {
-  const verb = action === 'assign' ? 'Assign' : 'Move';
-  const button = el('button', { type: 'button', className: 'plain primary' }, verb);
-  const failed = el('div', { role: 'alert', style: 'color:var(--s0)' });
-  const lock = (locked) => { for (const control of [button, ...controls]) control.disabled = locked; };
-  button.onclick = async () => {
-    const value = choice.value;
-    lock(true);
-    button.textContent = action === 'assign' ? 'Assigning…' : 'Moving…';
-    failed.textContent = '';
-    try {
-      // Show the change right away; the next refresh confirms it from Jira.
-      const current = () => issues.find((i) => i.key === issue.key);
-      if (action === 'assign') {
-        const person = people.find((p) => p.id === value);
-        await put(`/api/issue/${issue.key}/assignee`, { username: person.id });
-        Object.assign(current() ?? {}, { assignee: person.name, assigneeId: person.id, assigneeKey: person.key });
-      } else {
-        await put(`/api/issue/${issue.key}/status`, { from: issue.status, id: value });
-        Object.assign(current() ?? {}, { status: moves.find((m) => m.id === value).to });
-      }
-      button.className = 'plain done';
-      button.textContent = action === 'assign' ? 'Assigned ✓' : 'Moved ✓';
-      render();
-    } catch (e) {
-      lock(false);
-      button.textContent = verb;
-      failed.textContent = e.message;
-      // Jira wants something filled in: the move box asks for it.
-      if (action === 'move' && e.ask?.length) {
-        $('suggest').close();
-        const from = { who: issue.assignee, id: issue.assigneeId ?? null, status: issue.status };
-        openDrop({ ...from, keys: [issue.key] }, { ...from, status: moves.find((m) => m.id === value).to }, e);
-      }
-    }
-  };
-  return el('span', {}, button, failed);
+    why);
+  return { line, box, change };
 }
 
 $('suggest-close').onclick = () => $('suggest').close();

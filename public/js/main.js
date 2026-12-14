@@ -12,6 +12,7 @@ import { renderBoard } from './board.js';
 import { loadProject, refreshProject, renderProject } from './project.js';
 import { initSetup } from './setup.js';
 import { initInfo } from './info.js';
+import { busy, startPending, renderPending } from './pending.js';
 import { param, setParams } from './url.js';
 
 initInfo();
@@ -27,6 +28,7 @@ onRender(() => {
   renderDetail();
   renderBoard(statuses);
   renderProject();
+  renderPending();
 });
 
 let latest = 0;
@@ -94,7 +96,7 @@ let first = linked ?? recall('view');
 let firstAs = (linked ? param('as') : recall('as')) === 'counts' ? 'counts' : 'cards';
 if (first === 'team') [first, firstAs] = ['board', 'counts'];
 if (linked === 'team') setParams({ view: first, as: firstAs });
-showView(['board', 'project'].includes(first) ? first : 'overview');
+showView(['board', 'project', 'pending'].includes(first) ? first : 'overview');
 showAs(firstAs);
 
 // The bar at the top of the page. Change history is by far the slowest part, so it gets most of the
@@ -178,7 +180,7 @@ async function load(fresh = false) {
   try {
     const { data, fetchedAt, error } = await get(`/api/project/${project}/sprint/${id}${query}`);
     if (request !== latest) return; // the user switched while this was loading
-    setIssues(data);
+    setIssues(data, fetchedAt);
     $('content').hidden = false;
     $('updated').textContent = `Data from ${new Date(fetchedAt).toLocaleTimeString('en-GB')} · refreshes every minute`;
     $('refresh').hidden = false;
@@ -301,7 +303,8 @@ $('sprint').onchange = () => {
 $('close').onclick = () => { setSelection(null); render(); };
 // Held off while Refresh is reading, so an older cached answer cannot take its place.
 let refreshing = false;
-const reload = () => { if (!document.hidden && !refreshing) load(); };
+// Held off while changes are being saved too, which need Jira's allowance more.
+const reload = () => { if (!document.hidden && !refreshing && !busy()) load(); };
 setInterval(reload, 60_000);
 document.addEventListener('visibilitychange', reload);
 $('refresh').onclick = async () => {
@@ -319,6 +322,7 @@ $('refresh').onclick = async () => {
   }
 };
 loadTags();
+startPending();
 
 // Without a Jira connection there is nothing to load: ask for one first.
 async function boot() {

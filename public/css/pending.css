@@ -1,0 +1,16 @@
+/* The Pending tab: changes not yet saved to Jira. */
+#pending-count { margin-left: 4px; padding: 0 7px; border-radius: 999px; background: var(--tint); font-size: 12px; font-weight: 600; color: var(--accent); }
+#pending-count.bad { background: color-mix(in srgb, var(--alert) 14%, var(--surface)); color: var(--alert); }
+#view-pending .card { max-width: 1000px; margin: 0 auto; }
+#pending-error { margin: 0; color: var(--alert); }
+#pending-error:empty { display: none; }
+#pending-list th, #pending-list td { padding: 10px 8px; text-align: left; vertical-align: top; font-size: 14px; }
+#pending-list td:first-child, #pending-list td:last-child { white-space: nowrap; }
+#pending-list td:last-child { text-align: right; }
+/* Buttons in cells fill them elsewhere. */
+#pending-list td button { width: auto; }
+#pending-list td:last-child button + button { margin-left: 16px; }
+#pending-list td.bad { color: var(--alert); }
+#pending-list tbody tr:last-child td { border-bottom: 0; }
+.task .unsaved { font-style: italic; }
+.task .unsaved.failed { font-style: normal; font-weight: 600; color: var(--alert); }

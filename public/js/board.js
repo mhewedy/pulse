@@ -76,6 +76,7 @@ function card(issue, since, showWho) {
         type: 'button', className: 'warn', title: 'Suggest a fix', ariaLabel: `Suggest a fix for ${issue.key}`,
         onclick: () => openSuggestion(issue.assignee, issue.status),
       }, '⚠')] : []),
+      ...(issue.unsaved ? [el('span', { className: `unsaved ${issue.unsaved}` }, issue.unsaved === 'failed' ? 'not saved' : 'saving…')] : []),
       el('span', { className: `days${age}`, title: 'Working days in this status' }, days === null ? '' : `${days}d`)));
   const open = (event) => { if (!event.target.closest('a, button, input')) openCard(issue); };
   box.onclick = open;

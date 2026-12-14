@@ -26,6 +26,14 @@ export async function whoIs(url, token) {
   return me.displayName || me.name;
 }
 
+// Until when a call is being held back by Jira's rate limit, to tell the page.
+export let heldUntil = 0;
+async function holdOff(res) {
+  const ms = Math.max(Number(res.headers.get('retry-after')) || 0, 10) * 1000;
+  heldUntil = Date.now() + ms;
+  await sleep(ms);
+}
+
 // onWait is told when a call is held back by the rate limit, and when it goes on.
 export async function jira(path, attempt = 1, timeout = 30_000, onWait = () => {}) {
   const { url, token } = connected();
@@ -37,7 +45,7 @@ export async function jira(path, attempt = 1, timeout = 30_000, onWait = () => {
   if (res.ok) return res.json();
   if (res.status === 429 && attempt <= 3) {
     onWait(true);
-    await sleep(Math.max(Number(res.headers.get('retry-after')) || 0, 10) * 1000);
+    await holdOff(res);
     onWait(false);
     return jira(path, attempt + 1, timeout, onWait);
   }
@@ -48,7 +56,7 @@ export async function jira(path, attempt = 1, timeout = 30_000, onWait = () => {
     throw Object.assign(new Error(detail.errorMessages?.join(' ') || 'You do not have permission for this in Jira.'), { denied: true });
   }
   if (res.status === 401) throw new Error('Jira rejected the token (401). Enter a new one in Jira settings.');
-  if (res.status === 429) throw new Error('Jira rate limit reached. Retrying shortly.');
+  if (res.status === 429) throw Object.assign(new Error('Jira rate limit reached. Retrying shortly.'), { busy: true });
   throw new Error(`Jira returned ${res.status}.`);
 }
 
@@ -109,6 +117,6 @@ export async function write(method, path, body, attempt = 1) {
     redirect: 'error',
   });
   if (res.status !== 429 || attempt > 6) return res;
-  await sleep(Math.max(Number(res.headers.get('retry-after')) || 0, 10) * 1000);
+  await holdOff(res);
   return write(method, path, body, attempt + 1);
 }

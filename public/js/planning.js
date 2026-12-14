@@ -1,14 +1,13 @@
 // Planning on the board: tick cards, then send them to another sprint or the backlog.
 // Nothing changes in Jira until the button in the box that opens is pressed.
 import { $, el } from './dom.js';
-import { put } from './api.js';
-import { issues, sprints, setIssues, render } from './state.js';
+import { issues, sprints, render } from './state.js';
+import { queue } from './pending.js';
 
-// Jira takes this many issues in one request.
+// The server takes this many changes at a time.
 const MOST = 50;
 
 export const ticked = new Set(); // keys of the ticked issues
-let running = false;
 
 const chosen = () => issues.filter((i) => ticked.has(i.key));
 const count = (n) => `${n} issue${n === 1 ? '' : 's'}`;
@@ -56,52 +55,34 @@ function openSend() {
   const along = issues.filter((i) => ticked.has(i.parent)).length;
   $('send-title').textContent = `Move ${count(list.length)} to ${name}`;
   $('send-status').textContent = [
-    'Changes are made in Jira under your name.',
+    'Saved to Jira in the background under your name.',
     along ? `${along} sub-task${along === 1 ? ' goes' : 's go'} along with ${along === 1 ? 'its' : 'their'} parent.` : '',
   ].join(' ').trim();
   $('send-list').replaceChildren(el('tbody', {}, ...list.map((i) => el('tr', {},
     el('td', {}, el('a', { href: i.url, target: '_blank', rel: 'noopener noreferrer' }, i.key)),
     el('td', { dir: 'auto' }, i.summary),
     el('td', { className: 'muted' }, i.status)))));
-  $('send-go').hidden = false;
   $('send-go').disabled = false;
   $('send-go').textContent = `Move ${list.length}`;
-  $('send-close').textContent = 'Cancel';
-  $('send-go').onclick = () => send(to, name, list.map((i) => i.key));
+  $('send-go').onclick = () => send(to, name, list);
   $('send').showModal();
 }
 
-async function send(to, name, keys) {
-  running = true;
-  const sprint = $('sprint').value;
+// Hands the move to the queue and closes; the Pending tab follows it from there.
+async function send(to, name, list) {
   $('send-go').disabled = true;
-  $('send-close').disabled = true;
-  let sent = 0;
+  const changes = list.map((i) => ({ key: i.key, summary: i.summary, url: i.url, sprint: { to, name } }));
   try {
-    while (sent < keys.length) {
-      $('send-status').textContent = `Moving… ${sent} of ${keys.length} done.`;
-      const batch = keys.slice(sent, sent + MOST);
-      await put('/api/sprint-move', { to, keys: batch });
-      sent += batch.length;
-      // Take them off the page at once; the next refresh confirms it from Jira.
-      if (sprint === $('sprint').value) {
-        const gone = new Set(batch);
-        setIssues(issues.filter((i) => !gone.has(i.key) && !gone.has(i.parent)));
-        for (const key of batch) ticked.delete(key);
-        render();
-      }
-    }
-    $('send-status').textContent = `Moved ${count(sent)} to ${name} ✓`;
-    $('send-go').hidden = true;
+    for (let n = 0; n < changes.length; n += MOST) await queue(changes.slice(n, n + MOST));
+    for (const i of list) ticked.delete(i.key);
+    $('send').close();
+    render();
   } catch (e) {
-    $('send-status').textContent = `${sent ? `Moved ${sent}, then stopped. ` : 'Nothing was moved. '}${e.message}`;
+    $('send-go').disabled = false;
+    $('send-status').textContent = `Not saved. ${e.message}`;
   }
-  running = false;
-  $('send-close').disabled = false;
-  $('send-close').textContent = 'Close';
 }
 
 $('pick-go').onclick = openSend;
 $('pick-clear').onclick = () => { ticked.clear(); render(); };
 $('send-close').onclick = () => $('send').close();
-$('send').oncancel = (event) => { if (running) event.preventDefault(); };

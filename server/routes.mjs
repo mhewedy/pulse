@@ -4,7 +4,8 @@ import { cached } from './jira.mjs';
 import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity, loadStats, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
-import { assignIssue, createIssue, moveIssue, moveToSprint, putFeatures, putHidden, putPerson, putSettings } from './writes.mjs';
+import { createIssue, putFeatures, putHidden, putPerson, putSettings } from './writes.mjs';
+import { handlePending } from './queue.mjs';
 import { connectionStatus } from './settings.mjs';
 import { serveFile, version } from './files.mjs';
 
@@ -20,14 +21,11 @@ export async function handle(req, res) {
       if (req.method === 'PUT') return await putSettings(req, res);
       if (req.method === 'GET') return json(res, 200, connectionStatus());
     }
-    const move = pathname.match(/^\/api\/issue\/([A-Z][A-Z0-9_]*-\d+)\/status$/);
-    if (req.method === 'PUT' && move) return await moveIssue(req, res, move[1]);
-    if (req.method === 'PUT' && pathname === '/api/sprint-move') return await moveToSprint(req, res);
+    const queued = pathname.match(/^\/api\/pending(?:\/(\d{1,15}))?$/);
+    if (queued) return await handlePending(req, res, queued[1]);
     const person = pathname.match(/^\/api\/(people|user)\/([^/]{1,200})$/);
     const username = person && decodeURIComponent(person[2]);
     if (req.method === 'PUT' && person?.[1] === 'people') return await putPerson(req, res, username);
-    const assignee = pathname.match(/^\/api\/issue\/([A-Z][A-Z0-9_]*-\d+)\/assignee$/);
-    if (req.method === 'PUT' && assignee) return await assignIssue(req, res, assignee[1]);
     const hide = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/hidden(?:\/([^/]{1,200}))?$/);
     if (req.method === 'PUT' && hide?.[2]) return await putHidden(req, res, hide[1], decodeURIComponent(hide[2]));
     const features = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/features$/);

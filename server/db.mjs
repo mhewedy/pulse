@@ -18,6 +18,10 @@ const TABLES = {
   // Named values: the Jira connection (token encrypted, see settings.mjs) and each project's feature words.
   settings: 'name TEXT PRIMARY KEY, value TEXT NOT NULL',
   // Jira's answers, so a restart does not start from nothing.
+  // Reassigns and status moves on their way to Jira, so that closing Pulse loses none. "change" is JSON.
+  pending: `id INTEGER PRIMARY KEY, url TEXT NOT NULL, key TEXT NOT NULL, change TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'waiting',
+    error TEXT NOT NULL DEFAULT '', ask TEXT NOT NULL DEFAULT '', moved INTEGER NOT NULL DEFAULT 0, owner INTEGER,
+    queued_at INTEGER NOT NULL, saved_at INTEGER`,
   cache: 'key TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at INTEGER NOT NULL, expires INTEGER NOT NULL, shape TEXT NOT NULL',
 };
 
@@ -99,3 +103,42 @@ export const save = (key, { data, fetchedAt, expires }) => db.prepare(
 export const savedKeys = () => db.prepare('SELECT key FROM cache').all().map((row) => row.key);
 export const forget = (key) => db.prepare('DELETE FROM cache WHERE key = ?').run(key);
 export const forgetSaved = () => db.exec('DELETE FROM cache');
+
+// The queue of changes. States: waiting, saving, failed, and saved for a few minutes afterwards.
+export const pendingFor = (url) => db.prepare('SELECT * FROM pending WHERE url = ? ORDER BY id').all(url);
+
+// A new change to an issue takes the place of one that had failed.
+export function addPending(url, key, change) {
+  db.prepare("DELETE FROM pending WHERE url = ? AND key = ? AND state = 'failed'").run(url, key);
+  db.prepare('INSERT INTO pending (url, key, change, queued_at) VALUES (?, ?, ?, ?)').run(url, key, JSON.stringify(change), Date.now());
+}
+
+export function updatePending(id, fields) {
+  const names = Object.keys(fields);
+  db.prepare(`UPDATE pending SET ${names.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`).run(...names.map((n) => fields[n]), id);
+}
+
+export const retryPending = (url, id) => db.prepare(
+  "UPDATE pending SET state = 'waiting', error = '', ask = '', queued_at = ? WHERE url = ? AND id = ? AND state = 'failed'",
+).run(Date.now(), url, id);
+
+// One that is being sent cannot be taken back.
+export const removePending = (url, id) => db.prepare("DELETE FROM pending WHERE url = ? AND id = ? AND state != 'saving'").run(url, id);
+
+const alive = (pid) => {
+  try { return process.kill(pid, 0); } catch (e) { return e.code === 'EPERM'; }
+};
+
+// The oldest waiting change, marked as this process's. Only one is sent at a time, even with two
+// copies of Pulse open on the same database. One left by a copy that stopped goes back to waiting.
+export function claimPending(url) {
+  db.prepare("DELETE FROM pending WHERE state = 'saved' AND saved_at < ?").run(Date.now() - 300_000);
+  for (const { id, owner } of db.prepare("SELECT id, owner FROM pending WHERE state = 'saving'").all()) {
+    if (alive(owner)) return null;
+    updatePending(id, { state: 'waiting' });
+  }
+  const row = db.prepare("SELECT * FROM pending WHERE url = ? AND state = 'waiting' ORDER BY id LIMIT 1").get(url);
+  if (!row) return null;
+  const claimed = db.prepare("UPDATE pending SET state = 'saving', owner = ? WHERE id = ? AND state = 'waiting'").run(process.pid, row.id);
+  return claimed.changes ? row : null;
+}

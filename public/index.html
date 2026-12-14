@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/css/activity.css">
 <link rel="stylesheet" href="/css/board.css">
 <link rel="stylesheet" href="/css/project.css">
+<link rel="stylesheet" href="/css/pending.css">
 <link rel="stylesheet" href="/css/look.css">
 </head>
 <body>
@@ -28,6 +29,7 @@
       <button type="button" data-view="overview">Overview</button>
       <button type="button" data-view="board">Board <span id="team-warn" hidden></span></button>
       <button type="button" data-view="project">Project</button>
+      <button type="button" data-view="pending" hidden>Pending <span id="pending-count" hidden></span></button>
     </nav>
     <div class="filters">
       <div class="scope">
@@ -135,6 +137,16 @@
     </section>
   </div>
   <div id="view-project" hidden><div id="project-body"></div></div>
+  <div id="view-pending" hidden>
+    <section class="card">
+      <div class="head">
+        <span class="muted" id="pending-summary" role="status"></span>
+        <button type="button" class="plain" id="pending-again" hidden>Try failed again</button>
+      </div>
+      <p id="pending-error" role="alert"></p>
+      <div class="scroll"><table id="pending-list" hidden></table></div>
+    </section>
+  </div>
 </main>
 
 <div id="info" role="status" hidden></div>
@@ -143,7 +155,8 @@
   <h2 id="suggest-title"></h2>
   <p class="muted" id="suggest-status" role="status"></p>
   <div class="scroll"><table id="suggest-list"></table></div>
-  <div class="actions"><button type="button" class="plain" id="suggest-close">Close</button></div>
+  <div class="actions"><button type="button" class="plain" id="suggest-close">Cancel</button>
+    <button type="button" class="plain primary" id="suggest-go">Save</button></div>
 </dialog>
 
 <dialog id="card" aria-labelledby="card-title">

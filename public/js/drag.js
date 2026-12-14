@@ -1,9 +1,10 @@
 // Dragging a number in the table, or a card on the board: pick the issues, then move and reassign them.
 // A drop changes nothing by itself; only the button in the box that opens does.
 import { $, el, dot, shortName } from './dom.js';
-import { put, movesFor } from './api.js';
+import { movesFor } from './api.js';
 import { FORBIDDEN, stageOf } from './rules.js';
-import { issues, tags, render } from './state.js';
+import { issues, tags, saving } from './state.js';
+import { queue } from './pending.js';
 
 // Jira accepts about 6 requests a minute and a move takes two, so one drop is kept small.
 const MOST = 10;
@@ -42,16 +43,15 @@ export function droppable(cell, to) {
 }
 
 let opened = 0;
-let running = false;
-let stop = false;
 
 // "refusal" is Jira's answer to an earlier try, whose fields are then asked for straight away.
 export async function openDrop(from, to, refusal) {
-  if (running) return;
   const request = ++opened;
   const moving = from.status !== to.status;
   const assigning = from.who !== to.who;
   const list = issues.filter((i) => (from.keys ? from.keys.includes(i.key) : i.assignee === from.who && i.status === from.status));
+  // Tried again from the Pending tab, the issue may not be in the sprint on screen.
+  if (!list.length && refusal?.issue) list.push(refusal.issue);
   const role = tags[to.id]?.role;
   const verb = moving && assigning ? 'Move and reassign' : moving ? 'Move' : 'Reassign';
 
@@ -76,7 +76,7 @@ export async function openDrop(from, to, refusal) {
 
   // The server only assigns to people you have tagged.
   if (assigning && !role) {
-    $('drop-status').textContent = `Tag ${shortName(to.who)} as DEV or QA first: click their name on the Team tab.`;
+    $('drop-status').textContent = `Tag ${shortName(to.who)} as DEV or QA first: click their name under Board, Counts.`;
     return;
   }
 
@@ -98,7 +98,7 @@ export async function openDrop(from, to, refusal) {
     // Moves needing nothing come first. What the others need is asked for when Jira is tried.
     const plain = leading.filter((m) => !m.needsFields);
     const usable = plain.length ? plain : leading;
-    const blocked = !moving || usable.length ? '' : `Jira doesn't allow this move`;
+    const blocked = saving(issue) ? 'Still being saved' : !moving || usable.length ? '' : `Jira doesn't allow this move`;
     const box = el('input', { type: 'checkbox', disabled: Boolean(blocked), checked: !blocked && free > 0, ariaLabel: issue.key });
     if (box.checked) free--;
     // Jira sometimes offers two moves to the same status, which differ by name.
@@ -130,7 +130,7 @@ export async function openDrop(from, to, refusal) {
     // A greyed-out button says nothing by itself, so say what it is waiting for.
     $('drop-resolution-hint').textContent = resolution.value ? '' : `Pick one to enable ${verb}.`;
     const count = chosen().length;
-    for (const r of rows) r.box.disabled = Boolean(r.blocked) || r.done || (!r.box.checked && count >= MOST);
+    for (const r of rows) r.box.disabled = Boolean(r.blocked) || (!r.box.checked && count >= MOST);
     $('drop-go').textContent = `${verb} ${count}`;
     $('drop-go').disabled = !count || (wanted && !resolution.value) || [...extra.values()].some((input) => !input.value.trim());
   };
@@ -145,7 +145,7 @@ export async function openDrop(from, to, refusal) {
   $('drop-warn').hidden = !FORBIDDEN[role]?.includes(to.status);
   $('drop-warn').textContent = `Note: a ${role} is not expected to hold ${to.status}.`;
   $('drop-status').textContent = movable
-    ? `Changes are made in Jira under your name. Up to ${MOST} at a time; a large batch takes a couple of minutes.`
+    ? `Saved to Jira in the background under your name, up to ${MOST} at a time. Follow them on the Pending tab.`
     : 'None of these can be changed from here.';
   $('drop-list').replaceChildren(el('tbody', {}, ...rows.map((r) => el('tr', { className: r.blocked ? 'off' : '' },
     el('td', {}, r.box),
@@ -153,24 +153,14 @@ export async function openDrop(from, to, refusal) {
     el('td', { dir: 'auto' }, r.issue.summary),
     r.note))));
   $('drop-go').hidden = !movable;
-  // After a refusal: show what Jira wants, and let the refused ones be tried again.
-  const tryAgain = (refusedRows, asks) => {
-    showAsks(asks);
-    for (const r of rows) r.box.checked = refusedRows.includes(r);
-    resolution.disabled = false;
-    version.disabled = false;
-    $('drop-go').hidden = false;
-    update();
-    $('drop-extra').querySelector('input, select')?.focus();
-  };
-  const go = () => run(chosen(), rows, { from, to, moving, assigning }).then(({ refusedRows, asks }) => {
-    if (asks.length && request === opened && $('drop').open) tryAgain(refusedRows, asks);
-  });
   update();
-  $('drop-go').onclick = go;
+  $('drop-go').onclick = () => send(chosen(), { from, to, moving });
+  // Tried again after a refusal: what Jira wants is asked for.
   if (refusal) {
     for (const r of rows) r.note.textContent = refusal.message;
-    tryAgain(rows, refusal.ask);
+    showAsks(refusal.ask);
+    update();
+    $('drop-extra').querySelector('input, select')?.focus();
   }
 }
 
@@ -192,73 +182,30 @@ function showAsks(asks) {
   }
 }
 
-async function run(chosen, rows, { from, to, moving, assigning }) {
-  running = true;
-  stop = false;
-  $('drop-go').disabled = true;
-  $('drop-close').textContent = 'Stop';
-  for (const r of rows) r.box.disabled = true;
-  $('drop-resolution').disabled = true;
+// Hands the changes to the server, which sends them to Jira in its own time.
+async function send(chosen, { from, to, moving }) {
   const resolution = $('drop-resolution').value;
-  $('drop-version').disabled = true;
   const fixVersion = $('drop-version').value || undefined;
   const values = Object.fromEntries([...extra].map(([id, input]) => [id, input.value]));
-  for (const input of extra.values()) input.disabled = true;
-  const refusedRows = [];
-  const asks = [];
-  const moves = new Map(chosen.map((r) => [r, r.move()]));
-  for (const r of chosen) r.note.replaceChildren('waiting');
-
-  for (const r of chosen) {
-    if (stop) {
-      r.note.textContent = 'not changed';
-      continue;
-    }
-    r.note.className = 'muted';
-    r.note.textContent = 'working…';
-    const current = () => issues.find((i) => i.key === r.issue.key) ?? {};
-    let moved = false;
-    try {
-      // The status goes first, so an issue is not handed over if it cannot be moved.
-      if (moving) {
-        const { id, resolutions, versions } = moves.get(r);
-        await put(`/api/issue/${r.issue.key}/status`, {
-          from: from.status, id, resolution: resolutions ? resolution : undefined, fixVersion: versions ? fixVersion : undefined,
-          extra: values,
-        });
-        moved = true;
-        Object.assign(current(), { status: to.status });
-      }
-      if (assigning) {
-        await put(`/api/issue/${r.issue.key}/assignee`, { username: to.id });
-        Object.assign(current(), { assignee: to.who, assigneeId: to.id });
-      }
-      r.note.className = 'ok';
-      r.note.textContent = 'done ✓';
-      r.done = true;
-      r.box.checked = false;
-    } catch (e) {
-      r.note.className = 'bad';
-      r.note.textContent = moved ? `Moved, but not reassigned: ${e.message}` : e.message;
-      if (!moved && e.ask?.length) {
-        refusedRows.push(r);
-        asks.push(...e.ask);
-      }
-    }
-    render();
+  const changes = chosen.map((r) => {
+    const { id, resolutions, versions } = moving ? r.move() : {};
+    return {
+      key: r.issue.key,
+      summary: r.issue.summary,
+      url: r.issue.url,
+      from: { who: from.who, id: from.id, status: from.status },
+      to: { who: to.who, id: to.id, status: to.status, key: tags[to.id]?.jiraKey },
+      move: moving ? { id, resolution: resolutions ? resolution : undefined, fixVersion: versions ? fixVersion : undefined, extra: values } : null,
+    };
+  });
+  $('drop-go').disabled = true;
+  try {
+    await queue(changes);
+    $('drop').close();
+  } catch (e) {
+    $('drop-go').disabled = false;
+    $('drop-status').textContent = `Nothing was saved. ${e.message}`;
   }
-  running = false;
-  for (const input of extra.values()) input.disabled = false;
-  $('drop-go').hidden = true;
-  $('drop-close').textContent = 'Close';
-  return { refusedRows, asks: stop ? [] : asks };
 }
 
-$('drop-close').onclick = () => {
-  if (!running) return $('drop').close();
-  stop = true;
-  $('drop-close').textContent = 'Stopping…';
-};
-// Escape must not hide a batch that is still running; if the box closes anyway, the batch stops.
-$('drop').oncancel = (event) => { if (running) event.preventDefault(); };
-$('drop').onclose = () => { stop = true; };
+$('drop-close').onclick = () => $('drop').close();
