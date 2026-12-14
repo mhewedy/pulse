@@ -169,9 +169,12 @@ function clearView(message = '') {
 // Jira gives a sprint dates when it is started, so one that was never started has none.
 function showDates() {
   const sprint = sprints.find((s) => String(s.id) === $('sprint').value);
-  const day = (date) => (date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '?');
+  const day = (date, year) => (date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year }) : '?');
   const { startDate, endDate } = sprint ?? {};
-  $('sprint-dates').textContent = !sprint ? '' : startDate || endDate ? `${day(startDate)} – ${day(endDate)}` : 'No dates in Jira';
+  const dated = sprint && (startDate || endDate);
+  $('sprint-dates').textContent = !sprint ? '' : dated ? `${day(startDate)} – ${day(endDate)}` : 'No dates in Jira';
+  // The years take room the row does not have, so they are shown on hover.
+  $('sprint-dates').title = dated ? `${day(startDate, 'numeric')} – ${day(endDate, 'numeric')}` : '';
 }
 
 // With fresh, the server reads from Jira again instead of answering from its cache.
@@ -187,7 +190,8 @@ async function load(fresh = false) {
     if (request !== latest) return; // the user switched while this was loading
     setIssues(data, fetchedAt);
     $('content').hidden = false;
-    $('updated').textContent = `Data from ${new Date(fetchedAt).toLocaleTimeString('en-GB')} · refreshes every minute`;
+    $('updated').textContent = `Updated ${new Date(fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+    $('updated').title = 'Refreshes every minute';
     $('refresh').hidden = false;
     notice(error && `Showing older data. ${error}`);
     render();
@@ -316,14 +320,12 @@ $('refresh').onclick = async () => {
   const button = $('refresh');
   refreshing = true;
   button.disabled = true;
-  button.textContent = 'Refreshing…';
   if (!$('view-project').hidden) refreshProject();
   try {
     await load(true);
   } finally {
     refreshing = false;
     button.disabled = false;
-    button.textContent = 'Refresh';
   }
 };
 loadTags();
