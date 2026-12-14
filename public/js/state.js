@@ -26,7 +26,7 @@ function apply(issue, change) {
   if (key !== issue.key || !ahead(change)) return issue;
   // One on its way out of the sprint is left out altogether; only a refused one is marked.
   if (sprint) return state === 'failed' ? { ...issue, unsaved: state } : issue;
-  if (state === 'failed') return { ...issue, unsaved: state, ...(moved ? { status: to.status } : {}) };
+  if (state === 'failed') return { ...issue, unsaved: state, ...(moved && issue.status === from.status ? { status: to.status } : {}) };
   return {
     ...issue,
     unsaved: state === 'saved' ? undefined : state,

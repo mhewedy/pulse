@@ -14,11 +14,23 @@ export const shortName = (name) => name.split(/\s*[\u0600-\u06FF]/)[0].trim() ||
 export const countBy = (list, field) => list.reduce((m, i) => m.set(i[field], (m.get(i[field]) ?? 0) + 1), new Map());
 export const dot = (stage) => el('span', { className: 'dot', style: `background:var(--s${stage})` });
 
-export function notice(message) {
+// The first sentence says what happened and stands out. With retry, a button offers to read again.
+export function notice(message, retry) {
   const box = $('notice');
   box.hidden = !message;
-  const close = el('button', { type: 'button', ariaLabel: 'Close', title: 'Close', onclick: () => { box.hidden = true; } }, '×');
-  box.replaceChildren(...(message ? [el('span', {}, message), close] : []));
+  if (!message) return box.replaceChildren();
+  const [, lead, rest] = message.match(/^(.*?[.!?])(?:\s+(.*))?$/s) ?? [null, message];
+  const again = retry && el('button', {
+    type: 'button', className: 'again',
+    onclick: () => { again.disabled = true; again.textContent = 'Trying…'; retry(); },
+  }, 'Try again');
+  const close = el('button', { type: 'button', className: 'close', ariaLabel: 'Close', title: 'Close', onclick: () => { box.hidden = true; } }, '×');
+  box.replaceChildren(
+    el('span', { className: 'mark', ariaHidden: 'true' }, '!'),
+    el('span', { className: 'what' }, el('b', {}, lead), rest ? ` ${rest}` : '',
+      ...(message.startsWith("Can't reach Jira") ? [el('small', {}, ' Check your network or VPN.')] : [])),
+    ...(again ? [again] : []),
+    close);
 }
 
 // A circle with initials, from the Latin part of a name that may continue in Arabic.

@@ -193,7 +193,7 @@ async function load(fresh = false) {
     $('updated').textContent = `Updated ${new Date(fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
     $('updated').title = 'Refreshes every minute';
     $('refresh').hidden = false;
-    notice(error && `Showing older data. ${error}`);
+    notice(error && olderData(error, fetchedAt), retry);
     render();
     // Change history comes separately, so it never holds up the rest of the page. The bar keeps
     // going until the first answer, since the cards built from it are not there yet.
@@ -206,13 +206,24 @@ async function load(fresh = false) {
     }).catch((e) => {
       if (request !== latest) return;
       loading();
-      notice(`Change history unavailable. ${e.message}`);
+      notice(`Change history unavailable. ${e.message}`, retry);
     });
   } catch (e) {
     if (request !== latest) return;
     loading();
-    notice(e.message);
+    notice(e.message, retry);
   }
+}
+
+// The same as pressing Refresh, which by then may be hidden.
+const retry = () => $('refresh').onclick();
+
+// The day is named only when the data is not from today.
+function olderData(error, fetchedAt) {
+  if (!error.startsWith("Can't reach Jira")) return `Showing older data. ${error}`;
+  const read = new Date(fetchedAt);
+  const day = read.toDateString() === new Date().toDateString() ? '' : `${read.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, `;
+  return `${error} Showing data from ${day}${read.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
 }
 
 async function loadSprints() {

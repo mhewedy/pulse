@@ -32,7 +32,7 @@ function watch() {
   timer = setTimeout(() => get('/api/pending').then(take, watch), busy() ? 1000 : 10_000);
 }
 
-export const queue = async (changes) => take(await post('/api/pending', { changes }));
+export const queue = async (changes, replaces) => take(await post('/api/pending', { changes, replaces }));
 export const startPending = () => get('/api/pending').then(take, watch);
 
 const what = (item) => (item.sprint ? `To ${item.sprint.name}` : [
@@ -63,7 +63,7 @@ const act = (label, run) => el('button', {
 const retry = async (item) => {
   if (!item.ask?.length) return take(await put(`/api/pending/${item.id}`, {}));
   const issue = { key: item.key, summary: item.summary, url: item.url, status: item.from.status };
-  openDrop({ ...item.from, keys: [item.key] }, item.to, { message: item.error, ask: item.ask, issue });
+  openDrop({ ...item.from, keys: [item.key] }, item.to, { id: item.id, message: item.error, ask: item.ask, issue });
 };
 const forget = async (item) => take(await remove(`/api/pending/${item.id}`));
 

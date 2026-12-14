@@ -155,7 +155,7 @@ export async function openDrop(from, to, refusal) {
       r.note))));
   $('drop-go').hidden = !movable;
   update();
-  $('drop-go').onclick = () => send(chosen(), { from, to, moving });
+  $('drop-go').onclick = () => send(chosen(), { from, to, moving, replaces: refusal?.id });
   // Tried again after a refusal: what Jira wants is asked for.
   if (refusal) {
     for (const r of rows) r.note.textContent = refusal.message;
@@ -184,7 +184,7 @@ function showAsks(asks) {
 }
 
 // Hands the changes to the server, which sends them to Jira in its own time.
-async function send(chosen, { from, to, moving }) {
+async function send(chosen, { from, to, moving, replaces }) {
   const resolution = $('drop-resolution').value;
   const fixVersion = $('drop-version').value || undefined;
   const values = Object.fromEntries([...extra].map(([id, input]) => [id, input.value]));
@@ -201,7 +201,7 @@ async function send(chosen, { from, to, moving }) {
   });
   $('drop-go').disabled = true;
   try {
-    await queue(changes);
+    await queue(changes, replaces);
     $('drop').close();
   } catch (e) {
     $('drop-go').disabled = false;

@@ -53,6 +53,8 @@ export async function handlePending(req, res, id) {
     const body = await readJson(req, 100_000).catch(() => null);
     const changes = Array.isArray(body?.changes) ? body.changes.slice(0, 50).map((c) => checked(c ?? undefined)) : [];
     if (!changes.length || changes.includes(null)) return json(res, 400, { error: 'That change cannot be made. Is the person tagged?' });
+    // Sent again with what Jira asked for, so the refused one goes.
+    if (Number.isInteger(body.replaces)) removePending(url, body.replaces);
     for (const { key, change } of changes) addPending(url, key, change);
   } else if (req.method === 'PUT' && id) retryPending(url, Number(id));
   else if (req.method === 'DELETE' && id) removePending(url, Number(id));

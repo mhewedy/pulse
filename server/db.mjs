@@ -107,9 +107,8 @@ export const forgetSaved = () => db.exec('DELETE FROM cache');
 // The queue of changes. States: waiting, saving, failed, and saved for a few minutes afterwards.
 export const pendingFor = (url) => db.prepare('SELECT * FROM pending WHERE url = ? ORDER BY id').all(url);
 
-// A new change to an issue takes the place of one that had failed.
+// One that failed stays until it is removed, or retried.
 export function addPending(url, key, change) {
-  db.prepare("DELETE FROM pending WHERE url = ? AND key = ? AND state = 'failed'").run(url, key);
   db.prepare('INSERT INTO pending (url, key, change, queued_at) VALUES (?, ?, ?, ?)').run(url, key, JSON.stringify(change), Date.now());
 }
 

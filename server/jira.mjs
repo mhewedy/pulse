@@ -3,6 +3,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { connection } from './settings.mjs';
 import { readSaved, save, savedKeys, forget, forgetSaved } from './db.mjs';
 
+// The page shows these as they are, where Node only says "fetch failed".
+const unreached = (e) => {
+  throw new Error(e.name === 'TimeoutError' ? 'Jira took too long to answer.' : "Can't reach Jira.");
+};
+
 function connected() {
   const found = connection();
   if (!found) throw new Error('Jira is not set up yet.');
@@ -41,7 +46,7 @@ export async function jira(path, attempt = 1, timeout = 30_000, onWait = () => {
     headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
     signal: AbortSignal.timeout(timeout),
     redirect: 'error',
-  });
+  }).catch(unreached);
   if (res.ok) return res.json();
   if (res.status === 429 && attempt <= 3) {
     onWait(true);
@@ -115,7 +120,7 @@ export async function write(method, path, body, attempt = 1) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(30_000),
     redirect: 'error',
-  });
+  }).catch(unreached);
   if (res.status !== 429 || attempt > 6) return res;
   await holdOff(res);
   return write(method, path, body, attempt + 1);

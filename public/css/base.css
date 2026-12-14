@@ -2,6 +2,7 @@
   color-scheme: light;
   --plane: #f6f7f9; --surface: #ffffff; --ink: #1c2330; --ink-2: #6b7385; --line: #e9ecf1;
   --brand: #22324f; --accent: #3f66a8; --tint: #f1f4f9; --qa: #2f7d74; --qa-tint: #e8f4f2;
+  --warn: #fff4e6; --warn-line: #ffd9ab; --warn-ink: #8a4b00;
   /* Status colours, matching the card colours on the Jira board */
   --s0: #cc0000; --s1: #ff9933; --s2: #bfe4ff; --s3: #ffd600; --s4: #009900; --s5: #0d0d0d;
 }
@@ -10,6 +11,7 @@
     color-scheme: dark;
     --plane: #101319; --surface: #171b23; --ink: #e9edf3; --ink-2: #949db0; --line: #262c37;
     --brand: #c3d2ec; --accent: #86a9dc; --tint: #1f2531; --qa: #79c3b9; --qa-tint: #1b2b2a;
+    --warn: #2b2216; --warn-line: #5a4222; --warn-ink: #ffc583;
     /* Done is near-black on the board, which would vanish on the dark background. */
     --s5: #d9d9d9;
   }
@@ -36,6 +38,13 @@ select:hover, button.plain:hover { border-color: var(--accent); }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; }
 section, .grid { margin-top: 16px; }
-#notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding-block: 12px; border-left: 4px solid var(--s1); }
-#notice button { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 20px; line-height: 1; color: var(--ink-2); cursor: pointer; }
-#notice button:hover { background: var(--plane); color: var(--ink); }
+#notice { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 8px 10px 8px 14px; background: var(--warn); border: 1px solid var(--warn-line); border-radius: 10px; font-size: 15px; }
+#notice .mark { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--s1); color: #fff; font-size: 13px; font-weight: 700; }
+#notice .what { flex: 1; min-width: 0; }
+#notice small { font-size: 13px; color: var(--warn-ink); }
+#notice button { flex: none; font: inherit; cursor: pointer; border-radius: 8px; }
+#notice .again { padding: 3px 14px; border: 1px solid var(--warn-line); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--warn-ink); }
+#notice .again:hover { border-color: var(--s1); }
+#notice .again:disabled { opacity: .6; cursor: default; }
+#notice .close { width: 30px; height: 30px; padding: 0; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--ink-2); }
+#notice .close:hover { background: var(--surface); color: var(--ink); }
