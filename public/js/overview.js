@@ -46,7 +46,6 @@ export function renderOverview() {
     ariaLabel: `${s.name}: ${s.count} issues`,
     onclick: () => openStage(s),
   })));
-  $('legend').replaceChildren(...stages.map((s) => el('span', {}, dot(s.n), `${s.name} `, el('b', {}, String(s.count)))));
 
   const types = [...countBy(issues, 'type')].sort((a, b) => b[1] - a[1]);
   $('types').replaceChildren(...types.map(([type, n]) => el('div', { className: 'bar', title: `${type}: ${n} (${percent(n)})` },

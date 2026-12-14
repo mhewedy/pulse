@@ -21,7 +21,7 @@ export async function handle(req, res) {
       if (req.method === 'PUT') return await putSettings(req, res);
       if (req.method === 'GET') return json(res, 200, connectionStatus());
     }
-    const queued = pathname.match(/^\/api\/pending(?:\/(\d{1,15}))?$/);
+    const queued = pathname.match(/^\/api\/pending(?:\/(\d{1,15}|history))?$/);
     if (queued) return await handlePending(req, res, queued[1]);
     const person = pathname.match(/^\/api\/(people|user)\/([^/]{1,200})$/);
     const username = person && decodeURIComponent(person[2]);

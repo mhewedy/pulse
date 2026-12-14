@@ -80,7 +80,6 @@
       <h2 data-info="stages">Where the work is</h2>
       <div class="stack" id="stack"></div>
       <div class="tiles" id="tiles"></div>
-      <div class="legend" id="legend"></div>
     </section>
     <div class="attention" id="activity" hidden>
       <div class="card" id="trend"></div>
@@ -151,6 +150,13 @@
       </div>
       <p id="pending-error" role="alert"></p>
       <div class="scroll"><table id="pending-list" hidden></table></div>
+    </section>
+    <section class="card" id="pending-history" hidden>
+      <details>
+        <summary><h2 id="history-title"></h2> <span class="muted">saved through Pulse in the last 30 days</span></summary>
+        <button type="button" class="plain" id="history-clear">Clear history</button>
+        <div class="scroll"><table id="history-list"></table></div>
+      </details>
     </section>
   </div>
 </main>

@@ -1,10 +1,12 @@
 // Changes on their way to Jira. The server keeps and sends them; this watches, and lists them.
-import { $, el, shortName } from './dom.js';
+import { $, el, dot, shortName } from './dom.js';
+import { stageOf } from './rules.js';
 import { get, post, put, remove } from './api.js';
 import { setChanges, render } from './state.js';
 import { openDrop } from './drag.js';
 
 let items = [];
+let history = []; // the saved ones, newest first
 let waiting = 0; // seconds Jira has asked to be left alone
 let seen = '';
 
@@ -13,6 +15,7 @@ export const busy = () => items.some((i) => i.state === 'waiting' || i.state ===
 
 function take(answer) {
   items = answer.items;
+  history = answer.history;
   waiting = answer.waiting;
   // The rest of the page is redrawn only when a change has moved on, not for every second counted.
   const now = JSON.stringify(items.map((i) => [i.id, i.state]));
@@ -67,7 +70,51 @@ const retry = async (item) => {
 };
 const forget = async (item) => take(await remove(`/api/pending/${item.id}`));
 
+const clock = (at) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+function dayOf(at) {
+  const day = new Date(at).toDateString();
+  if (day === new Date().toDateString()) return 'Today';
+  if (day === new Date(Date.now() - 86_400_000).toDateString()) return 'Yesterday';
+  return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+}
+
+// The same words as above, with each status wearing its colour.
+const past = (item) => {
+  if (item.sprint || item.to.status === item.from.status) return [what(item)];
+  const status = (name) => [dot(stageOf({ status: name })), name];
+  const given = item.to.id === item.from.id ? '' : `, ${shortName(item.from.who)} → ${shortName(item.to.who)}`;
+  return [...status(item.from.status), ' → ', ...status(item.to.status), given];
+};
+
+function renderHistory() {
+  $('pending-history').hidden = !history.length;
+  $('history-title').textContent = `History · ${history.length}`;
+  // The day is in the key, as "Today" turns into "Yesterday".
+  const rows = JSON.stringify([new Date().toDateString(), history.map((i) => i.id)]);
+  if ($('history-list').dataset.rows === rows) return;
+  $('history-list').dataset.rows = rows;
+  let day;
+  $('history-list').replaceChildren(el('tbody', {}, ...history.flatMap((item) => {
+    const of = dayOf(item.savedAt);
+    const heading = of === day ? [] : [el('tr', { className: 'day' }, el('th', { colSpan: 3 }, of))];
+    day = of;
+    return [...heading, el('tr', {},
+      el('td', {}, el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', title: item.summary }, item.key)),
+      el('td', {}, ...past(item)),
+      el('td', { className: 'muted' }, clock(item.savedAt)))];
+  })));
+}
+
+$('history-clear').onclick = async () => {
+  try {
+    take(await remove('/api/pending/history'));
+  } catch (e) {
+    $('pending-error').textContent = e.message;
+  }
+};
+
 export function renderPending() {
+  renderHistory();
   const list = unsaved();
   const failed = list.filter((i) => i.state === 'failed');
   $('pending-count').hidden = !list.length;

@@ -2,7 +2,7 @@
 // only adds to the queue and watches it, so closing it loses nothing.
 import { heldUntil } from './jira.mjs';
 import { connection } from './settings.mjs';
-import { pendingFor, addPending, updatePending, retryPending, removePending, claimPending } from './db.mjs';
+import { pendingFor, addPending, updatePending, retryPending, removePending, claimPending, clearHistory, RECENT } from './db.mjs';
 import { moveStatus, assign, assignable, toSprint } from './writes.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
 
@@ -11,10 +11,15 @@ const STALE = 3_600_000;
 
 const reply = (res) => {
   const url = connection()?.url;
+  const rows = url ? pendingFor(url) : [];
+  const done = (row) => row.state === 'saved' || row.state === 'cleared';
   json(res, 200, {
-    items: url ? pendingFor(url).map(({ id, key, change, state, error, ask, moved, saved_at }) => ({
-      ...JSON.parse(change), id, key, state, error, ask: ask ? JSON.parse(ask) : undefined, moved: Boolean(moved), savedAt: saved_at,
-    })) : [],
+    // The unsaved, and those saved so lately that the page's copy of Jira may not have them.
+    items: rows.filter((r) => !done(r) || r.saved_at > Date.now() - RECENT).map(({ id, key, change, state, error, ask, moved, saved_at }) => ({
+      ...JSON.parse(change), id, key, state: state === 'cleared' ? 'saved' : state, error, ask: ask ? JSON.parse(ask) : undefined, moved: Boolean(moved), savedAt: saved_at,
+    })),
+    history: rows.filter((r) => r.state === 'saved').sort((a, b) => b.saved_at - a.saved_at)
+      .map(({ id, key, change, saved_at }) => ({ ...JSON.parse(change), id, key, savedAt: saved_at })),
     waiting: Math.max(0, Math.ceil((heldUntil - Date.now()) / 1000)),
   });
 };
@@ -56,7 +61,8 @@ export async function handlePending(req, res, id) {
     // Sent again with what Jira asked for, so the refused one goes.
     if (Number.isInteger(body.replaces)) removePending(url, body.replaces);
     for (const { key, change } of changes) addPending(url, key, change);
-  } else if (req.method === 'PUT' && id) retryPending(url, Number(id));
+  } else if (req.method === 'DELETE' && id === 'history') clearHistory(url);
+  else if (req.method === 'PUT' && id) retryPending(url, Number(id));
   else if (req.method === 'DELETE' && id) removePending(url, Number(id));
   else return json(res, 405, { error: 'Method not allowed' });
   work();

@@ -1,8 +1,16 @@
 /* Needs attention, and Back with development: both are short lists of issues. */
-.attention { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.attention { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .attention .card { margin: 0; }
-/* Narrower windows: the trend over the two lists, then everything stacks. */
-@media (max-width: 1400px) { .attention { grid-template-columns: repeat(2, minmax(0, 1fr)); } #trend { grid-column: 1 / -1; } }
+#trend { grid-column: 1 / -1; }
+/* A wide window: the trend beside the two lists, filling what is left of the height. */
+@media (min-width: 1401px) {
+  .attention:not(:has(> #trend[hidden])) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  #trend { grid-column: 1; grid-row: span 2; }
+  main:has(#view-overview:not([hidden])) { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100vh; padding-bottom: 20px; }
+  #content:has(> #view-overview:not([hidden])):not([hidden]), #view-overview:not([hidden]) { display: flex; flex: 1 0 auto; flex-direction: column; }
+  #activity:not([hidden]) { flex: 1 0 auto; }
+}
+/* Narrow windows: everything stacks. */
 .attention .head { flex-wrap: wrap; }
 @media (max-width: 900px) { .attention { grid-template-columns: minmax(0, 1fr); } }
 /* The board's red is too dim to read as text on a dark card. */

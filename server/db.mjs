@@ -104,7 +104,11 @@ export const savedKeys = () => db.prepare('SELECT key FROM cache').all().map((ro
 export const forget = (key) => db.prepare('DELETE FROM cache WHERE key = ?').run(key);
 export const forgetSaved = () => db.exec('DELETE FROM cache');
 
-// The queue of changes. States: waiting, saving, failed, and saved for a few minutes afterwards.
+// The queue of changes. States: waiting, saving, failed, saved (kept as history), and cleared.
+// How long a saved change still counts towards what the page shows, and how long it stays in the history.
+export const RECENT = 300_000;
+const HISTORY = 30 * 86_400_000;
+export const clearHistory = (url) => db.prepare("UPDATE pending SET state = 'cleared' WHERE url = ? AND state = 'saved'").run(url);
 export const pendingFor = (url) => db.prepare('SELECT * FROM pending WHERE url = ? ORDER BY id').all(url);
 
 // One that failed stays until it is removed, or retried.
@@ -131,7 +135,9 @@ const alive = (pid) => {
 // The oldest waiting change, marked as this process's. Only one is sent at a time, even with two
 // copies of Pulse open on the same database. One left by a copy that stopped goes back to waiting.
 export function claimPending(url) {
-  db.prepare("DELETE FROM pending WHERE state = 'saved' AND saved_at < ?").run(Date.now() - 300_000);
+  // A cleared one is kept while the page may still need it.
+  db.prepare("DELETE FROM pending WHERE (state = 'saved' AND saved_at < ?) OR (state = 'cleared' AND saved_at < ?)")
+    .run(Date.now() - HISTORY, Date.now() - RECENT);
   for (const { id, owner } of db.prepare("SELECT id, owner FROM pending WHERE state = 'saving'").all()) {
     if (alive(owner)) return null;
     updatePending(id, { state: 'waiting' });
