@@ -7,7 +7,7 @@ main > header { display: block; position: relative; margin: 0 -32px 16px; backgr
 .logo { display: grid; place-items: center; width: 28px; height: 28px; flex: none; margin-right: 6px; border-radius: 7px; background: var(--accent); color: var(--surface); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .filters { flex-wrap: wrap; }
-.filters select { max-width: 230px; margin: 0; padding: 3px 6px; background: var(--tint); font-size: 13px; font-weight: 600; }
+.filters select { max-width: 280px; margin: 0; padding: 3px 10px; background: var(--tint); font-size: 13px; font-weight: 600; }
 .filters option { background: var(--surface); }
 #sprint-dates { font-size: 12px; }
 .topbar .views { grid-column: 2; margin: 0; }
@@ -18,6 +18,24 @@ main > header { display: block; position: relative; margin: 0 -32px 16px; backgr
 .status #updated { min-height: 0; font-size: 12px; }
 button.icon { width: 30px; height: 30px; padding: 0; font-size: 16px; line-height: 1; color: var(--ink-2); }
 button.icon:disabled { opacity: .45; cursor: default; }
+/* Wider pickers where there is room. The left side may then take more than the right, which moves the views a little. */
+@media (min-width: 1400px) { .topbar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); } .filters select { min-width: clamp(200px, 14vw, 240px); } }
+/* In the desktop app this row is the title bar too: the window is dragged by it, and the system's buttons sit over its end. */
+.titled main > header { -webkit-app-region: drag; }
+.titled :is(header button, header select, header a, header input, header label, dialog, [popover]) { -webkit-app-region: no-drag; }
+.titled .topbar { min-height: max(63px, env(titlebar-area-height)); padding-block: 8px; padding-left: max(32px, calc(env(titlebar-area-x, 0px) + 12px)); padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px); }
+/* Larger, to suit the taller bar. */
+.titled .logo { width: 36px; height: 36px; }
+.titled .filters select { padding-block: 7px; font-size: 15px; }
+.titled #sprint-dates, .titled .status #updated { font-size: 13px; }
+.titled .topbar .views button { padding: 7px 20px; font-size: 15px; }
+.titled button.icon { width: 38px; height: 38px; font-size: 18px; }
+.titled { scroll-padding-top: 74px; }
+/* In a narrow window the lines stack below a strip of their own, which stays for dragging. */
+@media (max-width: 1150px) {
+  .titled .topbar { padding: calc(env(titlebar-area-height, 0px) + 8px) 20px 8px; }
+  .titled body::before { content: ''; position: fixed; inset: 0 0 auto; height: env(titlebar-area-height); background: var(--surface); border-bottom: 1px solid var(--line); z-index: 6; -webkit-app-region: drag; }
+}
 /* Stays in view while the page scrolls: over the board and its filter list, under the "i" explanations.
    Not in a narrow window, where the three stacked lines would take too much of it. */
 @media (min-width: 1151px) { main > header { position: sticky; top: 0; z-index: 6; } html { scroll-padding-top: 60px; } }

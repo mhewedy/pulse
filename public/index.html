@@ -168,9 +168,10 @@
 <dialog id="card" aria-labelledby="card-title">
   <h2 id="card-title"></h2>
   <p id="card-summary" dir="auto"></p>
-  <label>Status <select id="card-status"></select></label>
-  <label>Assignee <select id="card-person"></select></label>
-  <p><a id="card-link" target="_blank" rel="noopener noreferrer">Open in Jira</a></p>
+  <div id="card-choices">
+    <label><span><i class="dot" id="card-dot" aria-hidden="true"></i>Status</span> <select id="card-status" autofocus></select></label>
+    <label><span>Assignee</span> <span class="with"><span id="card-face"></span><select id="card-person"></select></span></label>
+  </div>
   <div class="actions">
     <button type="button" class="plain" id="card-close">Cancel</button>
     <button type="button" class="plain primary" id="card-go">Review change</button>

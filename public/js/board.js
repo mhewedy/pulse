@@ -178,9 +178,13 @@ function openCard(issue) {
     who: issues.find((i) => i.assigneeId === id)?.assignee ?? members.find((m) => m.id === id)?.name ?? (tag.name || id),
   })).sort((a, b) => a.who.localeCompare(b.who));
   const from = held(issue);
-  $('card-title').textContent = `${issue.key} · ${issue.type}${issue.priority ? ` · ${issue.priority}` : ''}`;
+  const key = link(issue);
+  key.title = 'Open in Jira';
+  key.append(' ↗');
+  $('card-title').replaceChildren(key, ' ',
+    el('span', { className: `type ${KINDS[issue.type] ?? ''}` }, issue.type), ' ',
+    ...(issue.priority ? [el('span', { className: URGENT.test(issue.priority) ? 'priority urgent' : 'priority' }, issue.priority)] : []));
   $('card-summary').textContent = issue.summary;
-  $('card-link').href = issue.url;
 
   const status = $('card-status');
   const statuses = [...$('board').querySelectorAll('.board-head span:not(.dot)')].map((n) => n.textContent);
@@ -190,7 +194,16 @@ function openCard(issue) {
     el('option', { value: '' }, shortName(issue.assignee)),
     ...people.filter((p) => p.id !== issue.assigneeId).map((p) => el('option', { value: p.id }, `${shortName(p.who)} (${p.role})`)));
 
-  const update = () => { $('card-go').disabled = status.value === issue.status && !person.value; };
+  // The dot and the initials follow what is picked.
+  const update = () => {
+    $('card-go').disabled = status.value === issue.status && !person.value;
+    $('card-dot').style.background = `var(--s${stageOf({ status: status.value })})`;
+    const next = people.find((p) => p.id === person.value);
+    const id = next?.id ?? issue.assigneeId;
+    $('card-face').replaceChildren(id
+      ? avatar(next?.who ?? issue.assignee, next?.role ?? tags[id]?.role)
+      : el('span', { className: 'avatar', ariaHidden: 'true' }, '?'));
+  };
   status.onchange = update;
   person.onchange = update;
   update();

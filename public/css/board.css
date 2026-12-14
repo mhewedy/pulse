@@ -75,10 +75,10 @@
 /* The type label drops to its own line on a narrow card rather than being cut. */
 .task .line:has(.type) { flex-wrap: wrap; row-gap: 4px; }
 .task .type, .task .urgent { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: var(--ink-2); }
-.task .type { --kind: var(--accent); padding: 1px 8px; border-radius: 999px; font-weight: 600; background: color-mix(in srgb, var(--kind) 15%, var(--surface)); color: color-mix(in srgb, var(--kind) 75%, var(--ink)); }
-.task .type.bug { --kind: var(--alert); }
-.task .type.test { --kind: var(--qa); }
-.task .type.idea { --kind: #8a5cc7; }
+.task .type, #card .type { --kind: var(--accent); padding: 1px 8px; border-radius: 999px; font-weight: 600; background: color-mix(in srgb, var(--kind) 15%, var(--surface)); color: color-mix(in srgb, var(--kind) 75%, var(--ink)); }
+.task .type.bug, #card .type.bug { --kind: var(--alert); }
+.task .type.test, #card .type.test { --kind: var(--qa); }
+.task .type.idea, #card .type.idea { --kind: #8a5cc7; }
 .task .urgent { color: var(--alert); }
 .task .urgent { flex: none; margin-left: auto; font-weight: 600; }
 .task .foot { color: var(--ink-2); font-size: 12px; }

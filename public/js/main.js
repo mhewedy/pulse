@@ -339,6 +339,8 @@ $('refresh').onclick = async () => {
     button.disabled = false;
   }
 };
+// In the desktop app the header is the title bar too, and leaves room for the window's buttons.
+if (navigator.windowControlsOverlay?.visible) document.documentElement.classList.add('titled');
 loadTags();
 startPending();
 

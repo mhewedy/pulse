@@ -1,5 +1,5 @@
 // Pulse as a desktop app: the same server and page, in a window of its own, with a tray icon.
-import { app, BrowserWindow, Menu, Tray, dialog, nativeImage, net, shell } from 'electron';
+import { app, BrowserWindow, Menu, Tray, dialog, nativeImage, nativeTheme, net, shell } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -120,8 +120,22 @@ function addZoom(contents) {
   });
 }
 
+// The page's header is the title bar: only the system's window buttons are drawn over it, in its colours.
+// 64px with the header's bottom line.
+const BAR = 63;
+const buttons = () => ({
+  color: nativeTheme.shouldUseDarkColors ? '#171b23' : '#ffffff',
+  symbolColor: nativeTheme.shouldUseDarkColors ? '#e9edf3' : '#1c2330',
+  height: BAR,
+});
+
 function openWindow(address) {
-  window = new BrowserWindow({ width: 1440, height: 900, minWidth: 900, minHeight: 600, title: 'Pulse', icon: ICON, show: false });
+  window = new BrowserWindow({
+    width: 1440, height: 900, minWidth: 900, minHeight: 600, title: 'Pulse', icon: ICON, show: false,
+    titleBarStyle: 'hidden', titleBarOverlay: mac ? { height: BAR } : buttons(),
+    ...(mac ? { trafficLightPosition: { x: 16, y: 24 } } : {}),
+  });
+  if (!mac) nativeTheme.on('updated', () => window.setTitleBarOverlay(buttons()));
   window.once('ready-to-show', show);
   addZoom(window.webContents);
   window.webContents.setWindowOpenHandler(({ url }) => {
