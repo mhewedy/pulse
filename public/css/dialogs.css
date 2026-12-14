@@ -71,7 +71,8 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 .how { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; font-size: 13px; }
 .how select { margin: 0; max-width: 220px; padding: 4px 8px; font-size: 13px; }
 .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--plane); }
-.seg label { display: block; margin: 0; padding: 3px 10px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
+/* Positioned, so the hidden radio stays inside its label and scrolls with the list; left to the popup, the rows further down stretched it. */
+.seg label { position: relative; display: block; margin: 0;padding: 3px 10px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
 .seg label:has(:checked) { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(20, 24, 40, .12); }
 .seg label:has(:focus-visible) { outline: 2px solid var(--accent); }
 dialog .seg input[type="radio"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
