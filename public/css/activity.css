@@ -1,5 +1,6 @@
 /* Needs attention, and Back with development: both are short lists of issues. */
 .attention { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+@media (min-width: 1301px) { .attention { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .attention .card { margin: 0; }
 /* A tall window: the drawings get a little roomier, the text stays the same size. */
 @media (min-width: 1401px) and (min-height: 900px) {
@@ -18,6 +19,13 @@
 .area a.finish.slow { background: var(--alert); }
 .area a.finish:hover { transform: scale(1.4); }
 .keys .dotkey { width: 10px; height: 10px; border-radius: 50%; }
+.person { display: grid; grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.person .name small { display: block; font-size: 12px; font-weight: 600; color: var(--alert); }
+.person.none .name { font-weight: 600; }
+.load { display: flex; gap: 2px; height: 14px; }
+.load i { display: block; border-radius: 4px; }
+.figures { font-size: 13px; text-align: right; white-space: nowrap; }
+.figures b { color: var(--ink); font-weight: 600; }
 /* Narrow windows: everything stacks. */
 .attention .head { flex-wrap: wrap; }
 @media (max-width: 900px) { .attention { grid-template-columns: minmax(0, 1fr); } }

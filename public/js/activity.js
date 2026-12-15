@@ -2,7 +2,7 @@
 // and work that came back from QA.
 import { $, el, dot, shortName } from './dom.js';
 import { STUCK_AFTER, TIMED, stageOf, phaseOf, workDaysSince, workTime, bounces } from './rules.js';
-import { issues, activity, tags, render } from './state.js';
+import { issues, activity, tags, hiddenIds, render } from './state.js';
 import { renderTrend } from './trend.js';
 import { infoButton } from './info.js';
 
@@ -100,4 +100,33 @@ export function renderActivity() {
     ...list('back', back.map(({ issue, status, team }) => row(issue,
       el('div', { className: 'counts' }, count(status, 'status'), count(team, 'team')),
       details(issue))), 'Nothing is back with development.'));
+  renderWorkload();
+}
+
+// Who holds what: open work in Dev and QA, and what is done, one row for each person. Whoever is
+// hidden on the Board is left out, and issues with nobody on them come first.
+function renderWorkload() {
+  const mine = new Map();
+  for (const issue of issues) {
+    if (issue.assigneeId && hiddenIds.has(issue.assigneeId)) continue;
+    const who = issue.assigneeId ? issue.assignee : null;
+    const row = mine.get(who) ?? { who, dev: 0, qa: 0, done: 0 };
+    row[phaseOf(issue)]++;
+    mine.set(who, row);
+  }
+  const rows = [...mine.values()].sort((a, b) => (a.who === null ? -1 : b.who === null ? 1 : b.dev + b.qa - (a.dev + a.qa) || b.done - a.done));
+  const most = Math.max(1, ...rows.map((r) => r.dev + r.qa + r.done));
+  const part = (n, tone) => el('i', { style: `width:${(n / most) * 100}%;background:var(--${tone})` });
+  $('workload').replaceChildren(
+    el('div', { className: 'head' }, el('h2', {}, 'Workload by person', infoButton('workload'))),
+    el('div', { className: 'keys muted' },
+      el('span', {}, el('i', { style: 'background:var(--s1);height:10px;border-radius:2px' }), 'Dev'),
+      el('span', {}, el('i', { style: 'background:var(--s3);height:10px;border-radius:2px' }), 'QA'),
+      el('span', {}, el('i', { style: 'background:var(--s4);height:10px;border-radius:2px' }), 'Done')),
+    ...(rows.length ? rows.map(({ who, dev, qa, done }) => el('div', { className: who === null ? 'person none' : 'person' },
+      el('div', { className: 'name' }, el('bdi', {}, who === null ? 'Unassigned' : shortName(who)),
+        who === null ? el('small', {}, '⚠ nobody owns these') : ''),
+      el('div', { className: 'load', title: `Dev ${dev} · QA ${qa} · Done ${done}` }, part(dev, 's1'), part(qa, 's3'), part(done, 's4')),
+      el('div', { className: 'figures muted' }, el('b', {}, String(dev + qa)), ` open · ${done} done`)))
+      : [el('p', { className: 'muted' }, 'This sprint has no issues.')]));
 }

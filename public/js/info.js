@@ -58,6 +58,11 @@ const ABOUT = {
     `Where it reaches nothing is the forecast finish. The grey bar is the last day of the sprint.`,
     `New issues added later push the finish back; a quiet few days slow the pace. Fridays and Saturdays are not counted.`,
   ],
+  workload: [
+    `Every issue of this sprint by who holds it now: Dev (Open to Code Review), QA (Deployment and Testing) and Done (${DONE}).`,
+    `Open is Dev and QA together. Bars share one scale, so a longer bar is more issues.`,
+    `Issues nobody holds come first. People you hid on the Board are left out.`,
+  ],
   stuck: [
     `Issues not yet in ${DONE} that have kept the same status for more than ${STUCK_AFTER} working days.`,
     `Longest first. The number is red from ${STUCK_AFTER * 2} days. Fridays and Saturdays are not counted.`,
