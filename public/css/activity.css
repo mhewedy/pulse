@@ -2,13 +2,24 @@
 .attention { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .attention .card { margin: 0; }
 #trend { grid-column: 1 / -1; }
-/* A wide window: the trend beside the two lists, filling what is left of the height. */
+/* A wide window: the trend and the two lists side by side, each at its natural height. */
 @media (min-width: 1401px) {
-  .attention:not(:has(> #trend[hidden])) { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
-  #trend { grid-column: 1; grid-row: span 2; }
-  main:has(#view-overview:not([hidden])) { display: flex; flex-direction: column; box-sizing: border-box; min-height: 100vh; padding-bottom: 20px; }
-  #content:has(> #view-overview:not([hidden])):not([hidden]), #view-overview:not([hidden]) { display: flex; flex: 1 0 auto; flex-direction: column; }
-  #activity:not([hidden]) { flex: 1 0 auto; }
+  .attention:not(:has(> #trend[hidden])) { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); }
+  #trend { grid-column: auto; }
+  #trend .plot { grid-template-rows: clamp(240px, 30vh, 380px) 18px; }
+}
+/* A tall window: the drawings get a little roomier, the text stays the same size. */
+@media (min-width: 1401px) and (min-height: 900px) {
+  .hero .ring { width: clamp(86px, 11vh, 130px); height: clamp(86px, 11vh, 130px); }
+  .hero .ring b { font-size: clamp(20px, 2.8vh, 31px); }
+  .split { --h: clamp(24px, 3.8vh, 40px); height: var(--h); }
+  .split button { line-height: var(--h); }
+  .stack { height: clamp(10px, 2.1vh, 24px); }
+  .row { padding: clamp(10px, 1.6vh, 20px) 0; }
+  .bar { margin-bottom: clamp(4px, 1.2vh, 14px); }
+  .feature { padding: clamp(4px, 1vh, 12px) 0; }
+  .bars { height: clamp(8px, 1.1vh, 12px); }
+  .tile > .average { margin-top: clamp(6px, 1.2vh, 14px); padding-top: clamp(6px, 1.2vh, 14px); }
 }
 /* Narrow windows: everything stacks. */
 .attention .head { flex-wrap: wrap; }
