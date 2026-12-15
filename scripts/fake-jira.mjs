@@ -15,7 +15,13 @@ const DATA = join(tmpdir(), `pulse-fake-${PORT}`);
 const person = (name, displayName) => ({ name, key: name, displayName, active: true });
 const alex = person('arivera', 'Alex Rivera');
 const sam = person('slee', 'Sam Lee');
-const people = [alex, sam];
+const kim = person('kpark', 'Kim Park');
+const jo = person('jokafor', 'Jo Okafor');
+const people = [alex, sam, kim, jo];
+const DAY = 86_400_000;
+const stamp = (time) => new Date(time).toISOString().replace('Z', '+0000');
+const SPRINT_FIELD = 'customfield_10020';
+const sprintText = (id) => `com.atlassian.greenhopper.service.sprint.Sprint@${id.toString(16)}[id=${id},rapidViewId=1,state=${id === 24 ? 'ACTIVE' : 'CLOSED'},name=Sprint ${id}]`;
 
 const issues = [];
 const then = '2026-12-01T08:00:00.000+0000';
@@ -42,12 +48,51 @@ for (let n = 0; n < (Number(process.env.FAKE_FINISHED) || 0); n++) {
   const issue = add(`Finished piece of work ${n + 1}`, n % 4 ? 'Task' : 'Bug', 'Done', n % 2 ? alex : sam);
   const day = 86_400_000;
   const began = Date.now() - (11 - (n % 10)) * day;
-  const took = 1 + ((n * 7) % 9) * 0.8 + (n % 5 === 0 ? 6 : 0);
+  // Nothing finishes in the future: it took no longer than the time since it began.
+  const took = Math.min(1 + ((n * 7) % 9) * 0.8 + (n % 5 === 0 ? 6 : 0), (Date.now() - began) / day - 0.1);
   const at = (time) => new Date(time).toISOString().replace('Z', '+0000');
   const status = (time, from, to) => ({ created: at(time), items: [{ field: 'status', fromString: from, toString: to }] });
   issue.changelog.histories = [status(began, 'Open', 'In Progress'), status(began + (took / 2) * day, 'In Progress', 'Testing'), status(began + took * day, 'Testing', 'Done')]; // oldest first, as Jira sends them
 }
+// FAKE_ACTIVE=40 (the default with FAKE_FINISHED) adds that many issues still moving through the sprint's columns,
+// across all four people and a few types, some unassigned, each with the history of the steps it has taken.
+const COLUMNS = ['Open', 'In Progress', 'Development', 'Code Review', 'Deployment', 'Testing', 'Awaiting Release'];
+const ACTIVE = process.env.FAKE_ACTIVE !== undefined ? Number(process.env.FAKE_ACTIVE) : process.env.FAKE_FINISHED ? 40 : 0;
+const titles = ['Total ignores the discount code', 'Variant picker resets on refresh', 'Product images load stretched', 'Tidy the release scripts', 'As a shopper, I want to reorder from an old order', 'Upgrade the image service', 'Search ignores accents', 'Checkout button hidden on small screens', 'Wishlist count is off by one', 'Add tracking links to the email'];
+for (let n = 0; n < ACTIVE; n++) {
+  const column = [0, 0, 1, 2, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6][n % 14];
+  const type = n % 3 === 0 ? 'Bug' : n % 7 === 0 ? 'Story' : n % 11 === 0 ? 'Test Case' : 'Task';
+  const who = n % 6 === 5 ? null : people[(n * 5) % people.length];
+  const issue = add(`${titles[n % titles.length]}`, type, COLUMNS[column], who);
+  issue.fields.status.statusCategory.key = column === 0 ? 'new' : 'indeterminate';
+  issue.fields.priority = { name: ['Low', 'Medium', 'High', 'Critical'][(n * 3) % 4] };
+  const began = Date.now() - (1 + ((n * 2) % 11)) * DAY;
+  issue.fields.created = stamp(began - (n % 3) * DAY);
+  const step = (time, from, to, by) => ({ created: stamp(time), author: by, items: [{ field: 'status', fromString: from, toString: to }] });
+  issue.changelog.histories = COLUMNS.slice(1, column + 1).map((to, k) => step(Math.min(began + k * 0.7 * DAY, Date.now() - 60_000 * (60 - k)), COLUMNS[k], to, people[(n + k) % people.length]));
+}
+for (const i of issues) i.fields[SPRINT_FIELD] = [sprintText(24)];
 const inSprint = new Set(issues.map((i) => i.key));
+
+// FAKE_HISTORY=80 (the default with FAKE_FINISHED) adds that many older issues from the four months before, in
+// sprints 19 to 23, each with a status history by various people; some were reopened and a few are still open.
+const HISTORY = process.env.FAKE_HISTORY !== undefined ? Number(process.env.FAKE_HISTORY) : process.env.FAKE_FINISHED ? 80 : 0;
+for (let n = 0; n < HISTORY; n++) {
+  const sprint = 19 + (n % 5);
+  const created = Date.now() - (130 - (sprint - 19) * 27 - (n % 9)) * DAY;
+  const who = people[(n * 3) % people.length];
+  const open = n % 13 === 0;
+  const issue = add(`Older piece of work ${n + 1}`, n % 5 === 0 ? 'Bug' : n % 7 === 0 ? 'Technical-Task' : 'Task', open ? 'In Progress' : 'Done', who);
+  issue.fields.created = issue.fields.updated = stamp(created);
+  issue.fields[SPRINT_FIELD] = [sprintText(sprint)];
+  const step = (time, from, to, by) => ({ created: stamp(time), author: by, items: [{ field: 'status', fromString: from, toString: to }] });
+  const took = 2 + ((n * 5) % 8);
+  const histories = [step(created + DAY, 'Open', 'In Progress', who), step(created + (1 + took / 2) * DAY, 'In Progress', 'Testing', who)];
+  if (!open) histories.push(step(created + (1 + took) * DAY, 'Testing', 'Done', people[(n + 1) % people.length]));
+  if (n % 11 === 0 && !open) histories.push(step(created + (2 + took) * DAY, 'Done', 'In Progress', who), step(created + (3 + took) * DAY, 'In Progress', 'Done', who));
+  issue.changelog.histories = histories;
+}
+
 
 // What goes wrong on purpose: ORB-3 cannot be reassigned and its move asks for a reason,
 // and the first reassign is told to wait, as by Jira's rate limit.
@@ -109,10 +154,17 @@ createServer(async (req, res) => {
   const held = issues.filter((i) => inSprint.has(i.key));
   if (pathname === '/rest/api/2/myself') return send(200, alex);
   if (pathname === '/rest/api/2/project') return send(200, [{ key: 'ORB', name: 'Orbit Store' }]);
+  if (pathname === '/rest/api/2/field') return send(200, [{ id: SPRINT_FIELD, name: 'Sprint', custom: true, schema: { type: 'array', custom: 'com.pyxis.greenhopper.jira:gh-sprint' } }]);
   if (pathname.endsWith('/role')) return send(403, {});
   if (pathname === '/rest/agile/1.0/board') return send(200, { values: [{ id: 1 }], isLast: true });
   if (pathname === '/rest/agile/1.0/board/1/sprint') return send(200, { values: [{ id: 24, name: 'Sprint 24', state: 'active', startDate: new Date(Date.now() - 12 * 86_400_000).toISOString(), endDate: new Date(Date.now() + (Number(process.env.FAKE_END_DAYS) || 16) * 86_400_000).toISOString() }], isLast: true });
   if (pathname === '/rest/agile/1.0/sprint/24/issue' || pathname === '/rest/api/2/search') {
+    // A search of the whole project (the Project tab) sees the older issues too; the sprint's own never do.
+    const jql = new URL(req.url, 'http://localhost').searchParams.get('jql') ?? '';
+    if (pathname === '/rest/api/2/search' && /^project = /.test(jql) && !/sprint/.test(jql)) {
+      const start = Number(new URL(req.url, 'http://localhost').searchParams.get('startAt')) || 0;
+      return send(200, { total: issues.length, issues: [...issues].sort((a, b) => Date.parse(a.fields.created) - Date.parse(b.fields.created)).slice(start, start + 100) });
+    }
     return send(200, { total: held.length, issues: held.map((i) => ({ ...i, transitions: movesFor(i) })) });
   }
   send(404, {});
