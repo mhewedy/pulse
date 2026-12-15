@@ -67,6 +67,7 @@ export function stageTimes() {
 
 export function renderActivity() {
   $('activity').hidden = !activity;
+  $('charts').hidden = !activity;
   if (!activity) return;
   renderTrend();
   const history = new Map(activity.map((a) => [a.key, a]));

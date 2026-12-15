@@ -1,13 +1,6 @@
 /* Needs attention, and Back with development: both are short lists of issues. */
 .attention { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
 .attention .card { margin: 0; }
-#trend { grid-column: 1 / -1; }
-/* A wide window: the trend and the two lists side by side, each at its natural height. */
-@media (min-width: 1401px) {
-  .attention:not(:has(> #trend[hidden])) { grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr)); }
-  #trend { grid-column: auto; }
-  #trend .plot { grid-template-rows: clamp(240px, 30vh, 380px) 18px; }
-}
 /* A tall window: the drawings get a little roomier, the text stays the same size. */
 @media (min-width: 1401px) and (min-height: 900px) {
   .hero .ring { width: clamp(86px, 11vh, 130px); height: clamp(86px, 11vh, 130px); }
@@ -21,9 +14,6 @@
   .bars { height: clamp(8px, 1.1vh, 12px); }
   .tile > .average { margin-top: clamp(6px, 1.2vh, 14px); padding-top: clamp(6px, 1.2vh, 14px); }
 }
-.modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--plane); }
-.modes button { padding: 3px 10px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
-.modes button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 .area a.finish { position: absolute; box-sizing: border-box; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--surface); border-radius: 50%; background: var(--s1); }
 .area a.finish.slow { background: var(--alert); }
 .area a.finish:hover { transform: scale(1.4); }
@@ -35,9 +25,12 @@
 :root { --alert: var(--s0); }
 @media (prefers-color-scheme: dark) { :root { --alert: #ff6b6b; } }
 #back li { grid-template-columns: 92px minmax(0, 1fr); }
-/* The chart takes whatever height the card is given. */
-#trend { display: flex; flex-direction: column; }
-#trend[hidden] { display: none; }
+/* The four charts sit two by two; each plot has a height of its own. */
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.charts .card { display: flex; flex-direction: column; margin: 0; }
+.charts .card[hidden] { display: none; }
+.charts .plot { grid-template-rows: clamp(150px, 19vh, 230px) 18px; }
+@media (max-width: 900px) { .charts { grid-template-columns: minmax(0, 1fr); } }
 .answer strong { font-weight: 600; color: var(--ink); }
 .answer .up { color: var(--alert); }
 .answer .down { color: var(--s4); }

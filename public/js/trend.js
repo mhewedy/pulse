@@ -18,7 +18,6 @@ const BURNDOWN = [
   { key: 'left', label: 'Left', short: 'Left', tone: 'var(--s1)' },
   { key: 'plan', label: 'Straight line to the end', short: 'Plan', tone: 'var(--ink-2)', dash: '5 4' },
 ];
-let mode = 'trend'; // or 'burndown', 'cycle' or 'forecast'
 
 const dateLabel = (time) => new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -103,13 +102,7 @@ function burnSummary(points) {
       gap ? `${Math.abs(gap)} ${gap > 0 ? 'behind' : 'ahead of'} the line` : 'on the line'));
 }
 
-function switcher() {
-  const choose = (next, label) => el('button', {
-    type: 'button', className: next === mode ? 'on' : '', ariaPressed: String(next === mode),
-    onclick: () => { mode = next; renderTrend(); },
-  }, label);
-  return el('div', { className: 'modes' }, choose('trend', 'Trend'), choose('burndown', 'Burndown'), choose('cycle', 'Cycle time'), choose('forecast', 'Forecast'));
-}
+const heading = (name, about) => el('h2', {}, name, infoButton(about));
 
 // Working days from first leaving Open to reaching Awaiting Release or Done, for the issues that have finished.
 function cycleTimes() {
@@ -133,10 +126,10 @@ const nice = (n) => String(Math.round(n * 10) / 10);
 
 function renderCycle() {
   const { found, left } = cycleTimes();
-  $('trend').hidden = !activity.length;
-  const head = el('div', { className: 'head' }, switcher());
+  $('cycle').hidden = !activity.length;
+  const head = el('div', { className: 'head' }, heading('Cycle time', 'cycle'));
   if (found.length < 3) {
-    $('trend').replaceChildren(head,
+    $('cycle').replaceChildren(head,
       el('p', { className: 'muted' }, found.length
         ? 'Only a few issues have finished so far, too few for a pattern.'
         : 'No issue has finished in this sprint yet.'));
@@ -173,14 +166,14 @@ function renderCycle() {
   const dates = [0, 0.25, 0.5, 0.75, 1].map((part) => el('span', { style: `left:${part * 100}%` }, dateLabel(from + part * (to - from))));
   const key = (tone, label) => el('span', {}, el('i', { className: 'dotkey', style: `background:${tone}` }), label);
 
-  $('trend').replaceChildren(
-    el('div', { className: 'head' }, switcher(), el('span', { className: 'answer' },
+  $('cycle').replaceChildren(
+    el('div', { className: 'head' }, heading('Cycle time', 'cycle'), el('span', { className: 'answer' },
       el('strong', {}, `Median ${nice(median)} days`), ', ', el('strong', {}, `85% within ${nice(slow)}`))),
     el('div', { className: 'keys muted' },
       key('var(--s1)', 'Finished issue'), key('var(--alert)', 'Slower than 85%'),
       el('span', {}, el('i', { style: 'border-top:3px solid var(--ink)' }), 'Median'),
       el('span', {}, el('i', { style: 'border-top:2px dashed var(--ink-2)' }), '85% line'),
-      el('span', {}, `${found.length} issues${left ? `, ${left} left out (no start)` : ''}`), infoButton('cycle')),
+      el('span', {}, `${found.length} issues${left ? `, ${left} left out (no start)` : ''}`)),
     el('div', { className: 'plot', role: 'img', ariaLabel: `Cycle time: median ${nice(median)} days, 85% within ${nice(slow)}, ${found.length} finished issues` },
       el('div', { className: 'axis muted' }, ...axis),
       el('div', { className: 'area' }, chart, ...dots),
@@ -220,11 +213,11 @@ function forecast() {
 }
 
 function renderForecast() {
-  $('trend').hidden = !activity.length;
-  const head = (extra) => el('div', { className: 'head' }, switcher(), extra ?? el('span', {}));
+  $('forecast').hidden = !activity.length;
+  const head = (extra) => el('div', { className: 'head' }, heading('Forecast', 'forecast'), extra ?? el('span', {}));
   const model = forecast();
   if (!model) {
-    $('trend').replaceChildren(head(), el('p', { className: 'muted' },
+    $('forecast').replaceChildren(head(), el('p', { className: 'muted' },
       'A forecast needs a sprint with dates in Jira and at least two working days behind it.'));
     return;
   }
@@ -239,7 +232,7 @@ function renderForecast() {
         gap > 0 ? `${gap} working day${gap === 1 ? '' : 's'} after the end` : gap < 0 ? `${-gap} working day${gap === -1 ? '' : 's'} early` : 'on the last day'));
   };
   if (finish === null && now.left > 0) {
-    $('trend').replaceChildren(head(verdict()), el('p', { className: 'muted' },
+    $('forecast').replaceChildren(head(verdict()), el('p', { className: 'muted' },
       `${now.left} left, and no issue has finished in the last ${PACE_DAYS} working days, so there is no pace to carry forward.`));
     return;
   }
@@ -271,13 +264,12 @@ function renderForecast() {
   const marks = [...new Set([0, 0.25, 0.5, 0.75, 1].map((part) => Math.round(part * (dates.length - 1))))];
   const labels = marks.map((n) => el('span', { style: `left:${x(n)}%` }, dateLabel(dates[n])));
 
-  $('trend').replaceChildren(
+  $('forecast').replaceChildren(
     head(verdict()),
     el('div', { className: 'keys muted' },
       el('span', {}, el('i', { style: 'border-top:3px solid var(--s1)' }), 'Left'),
       el('span', {}, el('i', { style: 'border-top:2px dashed var(--s3)' }), `At ${nice(pace)} finished a day`),
-      el('span', {}, el('i', { style: 'height:10px;border-left:2px solid var(--ink-2);vertical-align:middle;width:0;margin-right:8px' }), 'Sprint end'),
-      infoButton('forecast')),
+      el('span', {}, el('i', { style: 'height:10px;border-left:2px solid var(--ink-2);vertical-align:middle;width:0;margin-right:8px' }), 'Sprint end')),
     el('div', { className: 'plot', role: 'img', ariaLabel: `Forecast: ${now.left} left at ${nice(pace)} finished a day${finish === null ? '' : `, finishing ${dateLabel(dates[finish])}`}` },
       el('div', { className: 'axis muted' }, ...axis),
       el('div', { className: 'area' }, chart, ...strips),
@@ -285,18 +277,17 @@ function renderForecast() {
       el('div', { className: 'dates muted' }, ...labels)));
 }
 
-export function renderTrend() {
-  if (mode === 'cycle') return renderCycle();
-  if (mode === 'forecast') return renderForecast();
-  const burn = mode === 'burndown';
+function drawLines(kind, id) {
+  const card = $(id);
+  const burn = kind === 'burndown';
   const points = !activity.length ? [] : burn ? sprintDays() : days().map(countAt);
   // One day is not a trend, and a sprint without dates has no line to burn down.
   const missing = burn ? points.length < 2 : points.length < 2;
-  $('trend').hidden = missing && !(burn && activity.length);
+  card.hidden = missing && !(burn && activity.length);
   if (missing && !burn) return;
   if (missing && burn) {
-    $('trend').replaceChildren(
-      el('div', { className: 'head' }, switcher(), el('span', {})),
+    card.replaceChildren(
+      el('div', { className: 'head' }, heading(burn ? 'Burndown' : 'Trend', burn ? 'burndown' : 'trend'), el('span', {})),
       el('p', { className: 'muted' }, 'This sprint has no dates in Jira, so there is no line to burn down.'));
     return;
   }
@@ -341,10 +332,10 @@ export function renderTrend() {
     return el('span', { style: `top:${below}%` }, `${line.short} ${now[line.key]}`);
   });
 
-  $('trend').replaceChildren(
-    el('div', { className: 'head' }, switcher(), burn ? burnSummary(points) : summary(points)),
+  card.replaceChildren(
+    el('div', { className: 'head' }, heading(burn ? 'Burndown' : 'Trend', burn ? 'burndown' : 'trend'), burn ? burnSummary(points) : summary(points)),
     el('div', { className: 'keys muted' }, ...series.map((s) => el('span', {},
-      el('i', { style: `border-top:${s.dash ? '2px dashed' : '3px solid'} ${s.tone}` }), s.label)), infoButton(burn ? 'burndown' : 'trend')),
+      el('i', { style: `border-top:${s.dash ? '2px dashed' : '3px solid'} ${s.tone}` }), s.label))),
     el('div', {
       className: 'plot',
       role: 'img',
@@ -356,4 +347,11 @@ export function renderTrend() {
     el('div', { className: 'area' }, chart, ...strips),
     el('div', { className: 'ends' }, ...ends),
     el('div', { className: 'dates muted' }, ...dates)));
+}
+
+export function renderTrend() {
+  drawLines('trend', 'trend');
+  drawLines('burndown', 'burndown');
+  renderCycle();
+  renderForecast();
 }
