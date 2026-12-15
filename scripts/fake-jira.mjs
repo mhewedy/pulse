@@ -36,6 +36,7 @@ function add(summary, type, status, assignee) {
 add('Set up the store page', 'Technical-Task', 'Open', alex);
 add('Cart total is wrong', 'Bug', 'Open', alex);
 add('Check the payment screen', 'Task', 'Testing', sam);
+// FAKE_END_DAYS=3 ends the sprint that many days from now.
 // FAKE_FINISHED=20 adds that many finished issues with a status history, for the charts built on it.
 for (let n = 0; n < (Number(process.env.FAKE_FINISHED) || 0); n++) {
   const issue = add(`Finished piece of work ${n + 1}`, n % 4 ? 'Task' : 'Bug', 'Done', n % 2 ? alex : sam);
@@ -106,7 +107,7 @@ createServer(async (req, res) => {
   if (pathname === '/rest/api/2/project') return send(200, [{ key: 'ORB', name: 'Orbit Store' }]);
   if (pathname.endsWith('/role')) return send(403, {});
   if (pathname === '/rest/agile/1.0/board') return send(200, { values: [{ id: 1 }], isLast: true });
-  if (pathname === '/rest/agile/1.0/board/1/sprint') return send(200, { values: [{ id: 24, name: 'Sprint 24', state: 'active', startDate: new Date(Date.now() - 12 * 86_400_000).toISOString(), endDate: new Date(Date.now() + 16 * 86_400_000).toISOString() }], isLast: true });
+  if (pathname === '/rest/agile/1.0/board/1/sprint') return send(200, { values: [{ id: 24, name: 'Sprint 24', state: 'active', startDate: new Date(Date.now() - 12 * 86_400_000).toISOString(), endDate: new Date(Date.now() + (Number(process.env.FAKE_END_DAYS) || 16) * 86_400_000).toISOString() }], isLast: true });
   if (pathname === '/rest/agile/1.0/sprint/24/issue' || pathname === '/rest/api/2/search') {
     return send(200, { total: held.length, issues: held.map((i) => ({ ...i, transitions: movesFor(i) })) });
   }

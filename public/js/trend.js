@@ -1,6 +1,6 @@
 // The trend chart: day by day, how many issues existed, had left Dev, and had passed QA.
 // Beside it a burndown: how many are left against a straight line to the end of the sprint,
-// and the cycle time: how long each finished issue took.
+// the cycle time: how long each finished issue took; and a forecast of when the sprint's work ends.
 import { $, el } from './dom.js';
 import { WEEKEND, phaseOf, stageOf, workTime } from './rules.js';
 import { activity, issues, sprints } from './state.js';
@@ -18,7 +18,7 @@ const BURNDOWN = [
   { key: 'left', label: 'Left', short: 'Left', tone: 'var(--s1)' },
   { key: 'plan', label: 'Straight line to the end', short: 'Plan', tone: 'var(--ink-2)', dash: '5 4' },
 ];
-let mode = 'trend'; // or 'burndown' or 'cycle'
+let mode = 'trend'; // or 'burndown', 'cycle' or 'forecast'
 
 const dateLabel = (time) => new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -108,7 +108,7 @@ function switcher() {
     type: 'button', className: next === mode ? 'on' : '', ariaPressed: String(next === mode),
     onclick: () => { mode = next; renderTrend(); },
   }, label);
-  return el('div', { className: 'modes' }, choose('trend', 'Trend'), choose('burndown', 'Burndown'), choose('cycle', 'Cycle time'));
+  return el('div', { className: 'modes' }, choose('trend', 'Trend'), choose('burndown', 'Burndown'), choose('cycle', 'Cycle time'), choose('forecast', 'Forecast'));
 }
 
 // Working days from first leaving Open to reaching Awaiting Release or Done, for the issues that have finished.
@@ -188,8 +188,106 @@ function renderCycle() {
       el('div', { className: 'dates muted' }, ...dates)));
 }
 
+// The pace is what finished per working day over the last few days; the forecast carries it forward.
+const PACE_DAYS = 5;
+
+function forecast() {
+  const points = sprintDays();
+  const past = points.filter((p) => p.left !== null);
+  if (points.length < 2 || past.length < 2) return null;
+  const window = past.slice(-(PACE_DAYS + 1));
+  const pace = (window.at(-1).passed - window[0].passed) / (window.length - 1);
+  const now = past.at(-1);
+  const dates = points.map((p) => p.date);
+  const endIndex = dates.length - 1;
+  if (now.left <= 0 || pace <= 0) return { points, now, pace, finish: now.left <= 0 ? past.length - 1 : null, endIndex, dates, along: [] };
+  // The remaining count, a working day at a time, until nothing is left.
+  const along = [];
+  const nowIndex = past.length - 1;
+  let left = now.left;
+  let index = nowIndex;
+  for (let guard = 0; left > 0 && guard < 60; guard++) {
+    left = Math.max(0, left - pace);
+    index++;
+    if (index >= dates.length) {
+      const next = new Date(dates.at(-1));
+      do { next.setDate(next.getDate() + 1); } while (WEEKEND.includes(next.getDay()));
+      dates.push(next.setHours(23, 59, 59, 999));
+    }
+    along.push([index, left]);
+  }
+  return { points, now, pace, finish: left > 0 ? null : index, endIndex, dates, along, nowIndex };
+}
+
+function renderForecast() {
+  $('trend').hidden = !activity.length;
+  const head = (extra) => el('div', { className: 'head' }, switcher(), extra ?? el('span', {}));
+  const model = forecast();
+  if (!model) {
+    $('trend').replaceChildren(head(), el('p', { className: 'muted' },
+      'A forecast needs a sprint with dates in Jira and at least two working days behind it.'));
+    return;
+  }
+  const { points, now, pace, finish, endIndex, dates, along } = model;
+  const verdict = () => {
+    if (now.left <= 0) return el('span', { className: 'answer' }, el('strong', {}, 'Everything is finished'));
+    if (finish === null) return el('span', { className: 'answer' }, el('strong', { className: 'up' }, 'No forecast'), ': nothing finished lately');
+    const gap = finish - endIndex;
+    return el('span', { className: 'answer' },
+      el('strong', {}, `Finishes ${dateLabel(dates[finish])}`), ', ',
+      el('strong', { className: gap > 0 ? 'up' : 'down' },
+        gap > 0 ? `${gap} working day${gap === 1 ? '' : 's'} after the end` : gap < 0 ? `${-gap} working day${gap === -1 ? '' : 's'} early` : 'on the last day'));
+  };
+  if (finish === null && now.left > 0) {
+    $('trend').replaceChildren(head(verdict()), el('p', { className: 'muted' },
+      `${now.left} left, and no issue has finished in the last ${PACE_DAYS} working days, so there is no pace to carry forward.`));
+    return;
+  }
+
+  const most = Math.max(...points.map((p) => p.left ?? 0), now.left);
+  const step = most > 20 ? Math.ceil(most / 40) * 10 : Math.ceil(most / 4) || 1;
+  const top = step * 4;
+  const x = (n) => (n / (dates.length - 1)) * 100;
+  const y = (value) => 100 - (value / top) * 100;
+
+  const chart = svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  for (let value = 0; value <= top; value += step) chart.append(svg('line', { x1: 0, x2: 100, y1: y(value), y2: y(value), class: 'grid' }));
+  chart.append(svg('line', { x1: x(endIndex), x2: x(endIndex), y1: 0, y2: 100, style: 'stroke:var(--ink-2)', 'stroke-width': 1.5 }));
+  const known = points.map((p, n) => [n, p.left]).filter(([, value]) => value !== null);
+  chart.append(svg('polyline', { points: known.map(([n, value]) => `${x(n)},${y(value)}`).join(' '), style: 'stroke:var(--s1)' }));
+  if (along.length) {
+    const from = known.at(-1);
+    chart.append(svg('polyline', {
+      points: [from, ...along].map(([n, value]) => `${x(n)},${y(value)}`).join(' '),
+      style: 'stroke:var(--s3)', 'stroke-dasharray': '5 4',
+    }));
+  }
+
+  const strips = dates.map((date, n) => el('i', {
+    style: `left:${x(n - 0.5)}%;width:${x(1)}%`,
+    title: `${dateLabel(date)}: ${points[n]?.left != null ? `${points[n].left} left` : `about ${nice(along.find(([i]) => i === n)?.[1] ?? 0)} left at this pace`}${n === endIndex ? ' (last day of the sprint)' : ''}`,
+  }));
+  const axis = Array.from({ length: 5 }, (_, n) => el('span', { style: `top:${y(step * n)}%` }, String(step * n)));
+  const marks = [...new Set([0, 0.25, 0.5, 0.75, 1].map((part) => Math.round(part * (dates.length - 1))))];
+  const labels = marks.map((n) => el('span', { style: `left:${x(n)}%` }, dateLabel(dates[n])));
+
+  $('trend').replaceChildren(
+    head(verdict()),
+    el('div', { className: 'keys muted' },
+      el('span', {}, el('i', { style: 'border-top:3px solid var(--s1)' }), 'Left'),
+      el('span', {}, el('i', { style: 'border-top:2px dashed var(--s3)' }), `At ${nice(pace)} finished a day`),
+      el('span', {}, el('i', { style: 'height:10px;border-left:2px solid var(--ink-2);vertical-align:middle;width:0;margin-right:8px' }), 'Sprint end'),
+      infoButton('forecast')),
+    el('div', { className: 'plot', role: 'img', ariaLabel: `Forecast: ${now.left} left at ${nice(pace)} finished a day${finish === null ? '' : `, finishing ${dateLabel(dates[finish])}`}` },
+      el('div', { className: 'axis muted' }, ...axis),
+      el('div', { className: 'area' }, chart, ...strips),
+      el('div', { className: 'ends' }),
+      el('div', { className: 'dates muted' }, ...labels)));
+}
+
 export function renderTrend() {
   if (mode === 'cycle') return renderCycle();
+  if (mode === 'forecast') return renderForecast();
   const burn = mode === 'burndown';
   const points = !activity.length ? [] : burn ? sprintDays() : days().map(countAt);
   // One day is not a trend, and a sprint without dates has no line to burn down.

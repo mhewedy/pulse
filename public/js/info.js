@@ -52,6 +52,12 @@ const ABOUT = {
     `The solid line is the middle one; the dashed line is the time 85% of the issues stayed within. Slower ones are red.`,
     `Issues that never left Open in Jira\u2019s history are left out. Click a dot to open the issue.`,
   ],
+  forecast: [
+    `The solid line is what is left (issues not yet in ${DONE}), as in the burndown.`,
+    `The dashed line carries on from today at the pace of the last 5 working days: how many issues reached ${DONE} per working day.`,
+    `Where it reaches nothing is the forecast finish. The grey bar is the last day of the sprint.`,
+    `New issues added later push the finish back; a quiet few days slow the pace. Fridays and Saturdays are not counted.`,
+  ],
   stuck: [
     `Issues not yet in ${DONE} that have kept the same status for more than ${STUCK_AFTER} working days.`,
     `Longest first. The number is red from ${STUCK_AFTER * 2} days. Fridays and Saturdays are not counted.`,
