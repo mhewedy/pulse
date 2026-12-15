@@ -10,10 +10,6 @@ All names and issues shown are made up.
 
 ![Overview](docs/overview.png)
 
-### Board: cards
-
-![Board: cards](docs/board-cards.png)
-
 ### Board: grouped by person
 
 ![Board: grouped by person](docs/board-grouped.png)
