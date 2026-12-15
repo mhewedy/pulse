@@ -36,6 +36,16 @@ function add(summary, type, status, assignee) {
 add('Set up the store page', 'Technical-Task', 'Open', alex);
 add('Cart total is wrong', 'Bug', 'Open', alex);
 add('Check the payment screen', 'Task', 'Testing', sam);
+// FAKE_FINISHED=20 adds that many finished issues with a status history, for the charts built on it.
+for (let n = 0; n < (Number(process.env.FAKE_FINISHED) || 0); n++) {
+  const issue = add(`Finished piece of work ${n + 1}`, n % 4 ? 'Task' : 'Bug', 'Done', n % 2 ? alex : sam);
+  const day = 86_400_000;
+  const began = Date.now() - (11 - (n % 10)) * day;
+  const took = 1 + ((n * 7) % 9) * 0.8 + (n % 5 === 0 ? 6 : 0);
+  const at = (time) => new Date(time).toISOString().replace('Z', '+0000');
+  const status = (time, from, to) => ({ created: at(time), items: [{ field: 'status', fromString: from, toString: to }] });
+  issue.changelog.histories = [status(began, 'Open', 'In Progress'), status(began + (took / 2) * day, 'In Progress', 'Testing'), status(began + took * day, 'Testing', 'Done')]; // oldest first, as Jira sends them
+}
 const inSprint = new Set(issues.map((i) => i.key));
 
 // What goes wrong on purpose: ORB-3 cannot be reassigned and its move asks for a reason,
@@ -96,7 +106,7 @@ createServer(async (req, res) => {
   if (pathname === '/rest/api/2/project') return send(200, [{ key: 'ORB', name: 'Orbit Store' }]);
   if (pathname.endsWith('/role')) return send(403, {});
   if (pathname === '/rest/agile/1.0/board') return send(200, { values: [{ id: 1 }], isLast: true });
-  if (pathname === '/rest/agile/1.0/board/1/sprint') return send(200, { values: [{ id: 24, name: 'Sprint 24', state: 'active' }], isLast: true });
+  if (pathname === '/rest/agile/1.0/board/1/sprint') return send(200, { values: [{ id: 24, name: 'Sprint 24', state: 'active', startDate: new Date(Date.now() - 12 * 86_400_000).toISOString(), endDate: new Date(Date.now() + 16 * 86_400_000).toISOString() }], isLast: true });
   if (pathname === '/rest/agile/1.0/sprint/24/issue' || pathname === '/rest/api/2/search') {
     return send(200, { total: held.length, issues: held.map((i) => ({ ...i, transitions: movesFor(i) })) });
   }

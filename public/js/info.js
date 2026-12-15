@@ -41,6 +41,17 @@ const ABOUT = {
     `Dev handed over: those that had left development by then. QA passed: those in ${DONE} by then.`,
     '“With QA” is handed over minus passed, compared with 5 working days earlier.',
   ],
+  burndown: [
+    `Issues not yet in ${DONE}, at the end of each working day of the sprint (Sunday to Thursday). Today is as of now.`,
+    `The straight line runs from what was left when the sprint started to nothing on its last day.`,
+    `Above the line you are behind; below it you are ahead. Issues added after the start raise Left but not the straight line.`,
+  ],
+  cycle: [
+    `One dot for each issue of this sprint that has finished, meaning it is in ${DONE}.`,
+    `Height is the working days from first leaving Open until it reached a done status and stayed there. Fridays and Saturdays are not counted.`,
+    `The solid line is the middle one; the dashed line is the time 85% of the issues stayed within. Slower ones are red.`,
+    `Issues that never left Open in Jira\u2019s history are left out. Click a dot to open the issue.`,
+  ],
   stuck: [
     `Issues not yet in ${DONE} that have kept the same status for more than ${STUCK_AFTER} working days.`,
     `Longest first. The number is red from ${STUCK_AFTER * 2} days. Fridays and Saturdays are not counted.`,

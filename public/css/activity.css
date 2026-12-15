@@ -21,6 +21,13 @@
   .bars { height: clamp(8px, 1.1vh, 12px); }
   .tile > .average { margin-top: clamp(6px, 1.2vh, 14px); padding-top: clamp(6px, 1.2vh, 14px); }
 }
+.modes { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--plane); }
+.modes button { padding: 3px 10px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.modes button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.area a.finish { position: absolute; box-sizing: border-box; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--surface); border-radius: 50%; background: var(--s1); }
+.area a.finish.slow { background: var(--alert); }
+.area a.finish:hover { transform: scale(1.4); }
+.keys .dotkey { width: 10px; height: 10px; border-radius: 50%; }
 /* Narrow windows: everything stacks. */
 .attention .head { flex-wrap: wrap; }
 @media (max-width: 900px) { .attention { grid-template-columns: minmax(0, 1fr); } }

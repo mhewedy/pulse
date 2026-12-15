@@ -1,7 +1,9 @@
 // The trend chart: day by day, how many issues existed, had left Dev, and had passed QA.
+// Beside it a burndown: how many are left against a straight line to the end of the sprint,
+// and the cycle time: how long each finished issue took.
 import { $, el } from './dom.js';
-import { WEEKEND, phaseOf } from './rules.js';
-import { activity } from './state.js';
+import { WEEKEND, phaseOf, stageOf, workTime } from './rules.js';
+import { activity, issues, sprints } from './state.js';
 import { infoButton } from './info.js';
 
 const WEEK = 5; // working days
@@ -11,6 +13,12 @@ const SERIES = [
   { key: 'handed', label: 'Dev handed over', short: 'Dev', tone: 'var(--s1)' },
   { key: 'passed', label: 'QA passed', short: 'QA', tone: 'var(--s4)' },
 ];
+
+const BURNDOWN = [
+  { key: 'left', label: 'Left', short: 'Left', tone: 'var(--s1)' },
+  { key: 'plan', label: 'Straight line to the end', short: 'Plan', tone: 'var(--ink-2)', dash: '5 4' },
+];
+let mode = 'trend'; // or 'burndown' or 'cycle'
 
 const dateLabel = (time) => new Date(time).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
@@ -40,6 +48,32 @@ function countAt({ date, at }) {
   return counts;
 }
 
+// The sprint's working days from its start to its end, the days still to come included.
+function sprintDays() {
+  const sprint = sprints.find((x) => String(x.id) === $('sprint').value);
+  if (!sprint?.startDate || !sprint?.endDate) return [];
+  const now = Date.now();
+  const found = [];
+  const day = new Date(sprint.startDate);
+  const end = new Date(sprint.endDate).getTime();
+  for (day.setHours(0, 0, 0, 0); day.getTime() <= end; day.setDate(day.getDate() + 1)) {
+    if (!WEEKEND.includes(day.getDay())) found.push(new Date(day).setHours(23, 59, 59, 999));
+  }
+  const start = new Date(sprint.startDate).getTime();
+  const base = countAt({ date: start, at: Math.min(start, now) });
+  const first = base.total - base.passed;
+  const points = found.map((date, n) => {
+    const point = { date, plan: found.length > 1 ? first * (1 - n / (found.length - 1)) : first, left: null };
+    if (date - 86_400_000 < now) { // today counts, as of now; days to come stay empty
+      const counted = countAt({ date, at: Math.min(date, now) });
+      point.left = counted.total - counted.passed;
+      Object.assign(point, { total: counted.total, handed: counted.handed, passed: counted.passed });
+    }
+    return point;
+  });
+  return points;
+}
+
 const svg = (tag, attributes) => {
   const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
@@ -59,12 +93,118 @@ function summary(points) {
       change ? `${change > 0 ? 'up' : 'down'} ${Math.abs(change)} ${span}` : `no change ${span}`));
 }
 
-export function renderTrend() {
-  const points = activity.length ? days().map(countAt) : [];
-  $('trend').hidden = points.length < 2; // one day is not a trend
-  if (points.length < 2) return;
+function burnSummary(points) {
+  const now = points.filter((p) => p.left !== null).at(-1);
+  if (!now) return el('span', { className: 'answer' }, 'Not started');
+  const gap = Math.round(now.left - now.plan);
+  return el('span', { className: 'answer' },
+    el('strong', {}, `${now.left} left`), ', ',
+    el('strong', { className: gap > 0 ? 'up' : gap < 0 ? 'down' : '' },
+      gap ? `${Math.abs(gap)} ${gap > 0 ? 'behind' : 'ahead of'} the line` : 'on the line'));
+}
 
-  const most = Math.max(...points.map((p) => p.total));
+function switcher() {
+  const choose = (next, label) => el('button', {
+    type: 'button', className: next === mode ? 'on' : '', ariaPressed: String(next === mode),
+    onclick: () => { mode = next; renderTrend(); },
+  }, label);
+  return el('div', { className: 'modes' }, choose('trend', 'Trend'), choose('burndown', 'Burndown'), choose('cycle', 'Cycle time'));
+}
+
+// Working days from first leaving Open to reaching Awaiting Release or Done, for the issues that have finished.
+function cycleTimes() {
+  const byKey = new Map(issues.map((i) => [i.key, i]));
+  const found = [];
+  let left = 0;
+  for (const { key, status, moves } of activity) {
+    const final = moves.at(-1)?.[1] ?? status;
+    if (phaseOf({ status: final }) !== 'done') continue; // not finished
+    // The finish is when it last reached a done status and stayed there.
+    let finish = moves.length - 1;
+    while (finish > 0 && phaseOf({ status: moves[finish - 1][1] }) === 'done') finish--;
+    const began = moves.find(([from, to]) => stageOf({ status: from }) === 0 && stageOf({ status: to }) > 0);
+    if (!began || moves[finish][2] < began[2]) { left++; continue; }
+    found.push({ key, issue: byKey.get(key), days: workTime(began[2], moves[finish][2]), finished: moves[finish][2] });
+  }
+  return { found, left };
+}
+
+const nice = (n) => String(Math.round(n * 10) / 10);
+
+function renderCycle() {
+  const { found, left } = cycleTimes();
+  $('trend').hidden = !activity.length;
+  const head = el('div', { className: 'head' }, switcher());
+  if (found.length < 3) {
+    $('trend').replaceChildren(head,
+      el('p', { className: 'muted' }, found.length
+        ? 'Only a few issues have finished so far, too few for a pattern.'
+        : 'No issue has finished in this sprint yet.'));
+    return;
+  }
+  const sorted = found.map((f) => f.days).sort((a, b) => a - b);
+  const median = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+  const slow = sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.85) - 1)];
+  const step = Math.ceil(sorted.at(-1) / 4) || 1;
+  const top = step * 4;
+  const y = (value) => 100 - (value / top) * 100;
+
+  // The sprint's own dates when it has them, stretched to hold every dot.
+  const sprint = sprints.find((x) => String(x.id) === $('sprint').value);
+  const times = found.map((f) => f.finished);
+  const from = Math.min(...times, sprint?.startDate ? Date.parse(sprint.startDate) : Infinity);
+  const to = Math.max(...times, sprint?.endDate ? Date.parse(sprint.endDate) : -Infinity);
+  const x = (time) => ((time - from) / (to - from || 1)) * 100;
+
+  const chart = svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  for (let value = 0; value <= top; value += step) chart.append(svg('line', { x1: 0, x2: 100, y1: y(value), y2: y(value), class: 'grid' }));
+  chart.append(
+    svg('line', { x1: 0, x2: 100, y1: y(median), y2: y(median), style: 'stroke:var(--ink)', 'stroke-width': 2 }),
+    svg('line', { x1: 0, x2: 100, y1: y(slow), y2: y(slow), style: 'stroke:var(--ink-2)', 'stroke-width': 2, 'stroke-dasharray': '6 5' }));
+
+  const dots = found.map(({ key, issue, days, finished }) => el('a', {
+    className: days > slow ? 'finish slow' : 'finish',
+    href: issue?.url ?? '#', target: '_blank', rel: 'noopener noreferrer',
+    style: `left:${x(finished)}%;top:${y(days)}%`,
+    title: `${key}${issue ? ` ${issue.summary}` : ''}: ${nice(days)} days, finished ${dateLabel(finished)}`,
+  }));
+
+  const axis = Array.from({ length: 5 }, (_, n) => el('span', { style: `top:${y(step * n)}%` }, String(step * n)));
+  const dates = [0, 0.25, 0.5, 0.75, 1].map((part) => el('span', { style: `left:${part * 100}%` }, dateLabel(from + part * (to - from))));
+  const key = (tone, label) => el('span', {}, el('i', { className: 'dotkey', style: `background:${tone}` }), label);
+
+  $('trend').replaceChildren(
+    el('div', { className: 'head' }, switcher(), el('span', { className: 'answer' },
+      el('strong', {}, `Median ${nice(median)} days`), ', ', el('strong', {}, `85% within ${nice(slow)}`))),
+    el('div', { className: 'keys muted' },
+      key('var(--s1)', 'Finished issue'), key('var(--alert)', 'Slower than 85%'),
+      el('span', {}, el('i', { style: 'border-top:3px solid var(--ink)' }), 'Median'),
+      el('span', {}, el('i', { style: 'border-top:2px dashed var(--ink-2)' }), '85% line'),
+      el('span', {}, `${found.length} issues${left ? `, ${left} left out (no start)` : ''}`), infoButton('cycle')),
+    el('div', { className: 'plot', role: 'img', ariaLabel: `Cycle time: median ${nice(median)} days, 85% within ${nice(slow)}, ${found.length} finished issues` },
+      el('div', { className: 'axis muted' }, ...axis),
+      el('div', { className: 'area' }, chart, ...dots),
+      el('div', { className: 'ends' }),
+      el('div', { className: 'dates muted' }, ...dates)));
+}
+
+export function renderTrend() {
+  if (mode === 'cycle') return renderCycle();
+  const burn = mode === 'burndown';
+  const points = !activity.length ? [] : burn ? sprintDays() : days().map(countAt);
+  // One day is not a trend, and a sprint without dates has no line to burn down.
+  const missing = burn ? points.length < 2 : points.length < 2;
+  $('trend').hidden = missing && !(burn && activity.length);
+  if (missing && !burn) return;
+  if (missing && burn) {
+    $('trend').replaceChildren(
+      el('div', { className: 'head' }, switcher(), el('span', {})),
+      el('p', { className: 'muted' }, 'This sprint has no dates in Jira, so there is no line to burn down.'));
+    return;
+  }
+
+  const series = burn ? BURNDOWN : SERIES;
+  const most = Math.max(...points.flatMap((p) => series.map((s) => p[s.key] ?? 0)));
   const step = most > 20 ? Math.ceil(most / 40) * 10 : Math.ceil(most / 4) || 1;
   const top = step * 4;
   // Positions are percentages, so the lines stretch to any width and the text stays its size.
@@ -73,18 +213,21 @@ export function renderTrend() {
 
   const chart = svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   for (let value = 0; value <= top; value += step) chart.append(svg('line', { x1: 0, x2: 100, y1: y(value), y2: y(value), class: 'grid' }));
-  for (const series of SERIES) {
+  for (const line of series) {
+    const known = points.map((p, n) => [n, p[line.key]]).filter(([, value]) => value !== null && value !== undefined);
     chart.append(svg('polyline', {
-      points: points.map((p, n) => `${x(n)},${y(p[series.key])}`).join(' '),
-      style: `stroke:${series.tone}`,
-      'stroke-dasharray': series.dash ?? 'none',
+      points: known.map(([n, value]) => `${x(n)},${y(value)}`).join(' '),
+      style: `stroke:${line.tone}`,
+      'stroke-dasharray': line.dash ?? 'none',
     }));
   }
 
   // One strip per day to hover for its numbers.
   const strips = points.map((p, n) => el('i', {
     style: `left:${x(n - 0.5)}%;width:${x(1)}%`,
-    title: `${dateLabel(p.date)}: ${p.total} issues, Dev handed over ${p.handed}, QA passed ${p.passed}, ${p.handed - p.passed} with QA`,
+    title: burn
+      ? `${dateLabel(p.date)}: ${p.left === null ? 'still to come' : `${p.left} left`}, the line says ${Math.round(p.plan)}`
+      : `${dateLabel(p.date)}: ${p.total} issues, Dev handed over ${p.handed}, QA passed ${p.passed}, ${p.handed - p.passed} with QA`,
   }));
 
   const axis = Array.from({ length: 5 }, (_, n) => el('span', { style: `top:${y(step * n)}%` }, String(step * n)));
@@ -92,21 +235,24 @@ export function renderTrend() {
   const dates = marks.map((n) => el('span', { style: `left:${x(n)}%` }, dateLabel(points[n].date)));
 
   // The latest value beside each line, kept apart when the lines end close together.
-  const now = points.at(-1);
+  // A burndown's lines end at different places, so it has none.
+  const now = points.filter((p) => p.left !== null || !burn).at(-1);
   let below = -Infinity;
-  const ends = SERIES.map((series) => {
-    below = Math.max(y(now[series.key]), below + 9);
-    return el('span', { style: `top:${below}%` }, `${series.short} ${now[series.key]}`);
+  const ends = burn ? [] : SERIES.map((line) => {
+    below = Math.max(y(now[line.key]), below + 9);
+    return el('span', { style: `top:${below}%` }, `${line.short} ${now[line.key]}`);
   });
 
   $('trend').replaceChildren(
-    el('div', { className: 'head' }, el('h2', {}, 'Trend', infoButton('trend')), summary(points)),
-    el('div', { className: 'keys muted' }, ...SERIES.map((s) => el('span', {},
-      el('i', { style: `border-top:${s.dash ? '2px dashed' : '3px solid'} ${s.tone}` }), s.label))),
+    el('div', { className: 'head' }, switcher(), burn ? burnSummary(points) : summary(points)),
+    el('div', { className: 'keys muted' }, ...series.map((s) => el('span', {},
+      el('i', { style: `border-top:${s.dash ? '2px dashed' : '3px solid'} ${s.tone}` }), s.label)), infoButton(burn ? 'burndown' : 'trend')),
     el('div', {
       className: 'plot',
       role: 'img',
-      ariaLabel: `Since ${dateLabel(points[0].date)}: now ${now.total} issues, Dev handed over ${now.handed}, QA passed ${now.passed}`,
+      ariaLabel: burn
+        ? `Burndown: ${now?.left ?? 'all'} left, against a line from ${Math.round(points[0].plan)} to 0 at ${dateLabel(points.at(-1).date)}`
+        : `Since ${dateLabel(points[0].date)}: now ${now.total} issues, Dev handed over ${now.handed}, QA passed ${now.passed}`,
     },
     el('div', { className: 'axis muted' }, ...axis),
     el('div', { className: 'area' }, chart, ...strips),
