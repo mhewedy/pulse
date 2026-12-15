@@ -24,6 +24,11 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 #card h2 .priority { padding: 0 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-2); }
 #card h2 .priority.urgent { border-color: color-mix(in srgb, var(--alert) 35%, var(--surface)); color: var(--alert); }
 #card-summary { margin: 0 0 16px; font-size: 17px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+#card-name { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 16px; }
+#card-name #card-summary { flex: 1; margin: 0; cursor: text; }
+#card-name #card-name-box { flex: 1; margin: 0; padding: 6px 8px; font-size: 17px; font-weight: 600; line-height: 1.35; resize: none; }
+#card-name #card-edit { flex: none; font-size: 16px; line-height: 1.35; }
+#card-summary.edited::after { content: ' (edited)'; font-size: 13px; font-weight: 400; color: var(--ink-2); }
 #card-choices { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; padding: 14px; border-radius: 12px; background: var(--plane); }
 @media (max-width: 520px) { #card-choices { grid-template-columns: minmax(0, 1fr); } }
 #card-choices label { margin: 0; font-size: 12px; font-weight: 600; }

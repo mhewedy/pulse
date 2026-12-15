@@ -134,6 +134,16 @@ export async function assign(key, username) {
   forgetIssues();
 }
 
+// A new title. Jira allows up to 255 characters, on one line.
+export async function rename(key, summary) {
+  const title = String(summary ?? '').replace(/\s+/g, ' ').trim();
+  if (!title || title.length > 255) stop('A title is 1 to 255 characters.');
+  const reply = await write('PUT', `/rest/api/2/issue/${key}`, { fields: { summary: title } });
+  if (!reply.ok) await stopOn(reply);
+  console.log(`Renamed ${key}`);
+  forgetIssues();
+}
+
 // A new issue on the sprint, for one person, moved to the status of the column it was asked in.
 // Once it exists, a later step that fails is reported beside its key, so it is not created twice.
 export async function createIssue(req, res, project, sprint) {

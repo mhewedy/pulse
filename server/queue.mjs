@@ -1,9 +1,9 @@
-// Reassigns, status moves and moves to another sprint are saved here and sent to Jira one at a time, by the server. The page
+// Reassigns, status moves, new titles and moves to another sprint are saved here and sent to Jira one at a time, by the server. The page
 // only adds to the queue and watches it, so closing it loses nothing.
 import { heldUntil } from './jira.mjs';
 import { connection } from './settings.mjs';
 import { pendingFor, addPending, updatePending, retryPending, removePending, claimPending, clearHistory, RECENT } from './db.mjs';
-import { moveStatus, assign, assignable, toSprint } from './writes.mjs';
+import { moveStatus, assign, assignable, toSprint, rename } from './writes.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
 
 // Left unsent this long, a change is not sent without being looked at again.
@@ -25,11 +25,16 @@ const reply = (res) => {
 };
 
 // Only what is needed, in the shapes expected. Returns null for anything else.
-function checked({ key, summary, url, from, to, move, sprint } = {}) {
+function checked({ key, summary, url, from, to, move, sprint, rename: title } = {}) {
   const issue = { summary: String(summary ?? '').slice(0, 255), url: /^https?:\/\//.test(url) ? url : '' };
   const text = (value) => typeof value === 'string' && value.length <= 300;
   const person = (p) => p && text(p.who) && text(p.status) && (p.id === null || text(p.id));
   if (!/^[A-Z][A-Z0-9_]*-\d+$/.test(key)) return null;
+  if (title) {
+    const now = String(title.to ?? '').replace(/\s+/g, ' ').trim();
+    if (!now || now.length > 255 || now === issue.summary) return null;
+    return { key, change: { ...issue, rename: { to: now } } };
+  }
   if (sprint) {
     if (!/^(backlog|\d{1,10})$/.test(sprint.to) || !text(sprint.name)) return null;
     return { key, change: { ...issue, sprint: { to: sprint.to, name: sprint.name } } };
@@ -94,12 +99,26 @@ async function sendToSprint(row, to) {
 
 // False when Jira is too busy, so the rest are left for later.
 async function send(row) {
-  const { from, to, move, sprint } = JSON.parse(row.change);
+  const { from, to, move, sprint, rename: title } = JSON.parse(row.change);
   if (stale(row)) {
     fail(row, 'Not sent for over an hour. Check it, then press Try again.');
     return true;
   }
   if (sprint) return sendToSprint(row, sprint.to);
+  if (title) {
+    try {
+      await rename(row.key, title.to);
+      updatePending(row.id, { state: 'saved', saved_at: Date.now() });
+    } catch (e) {
+      if (e.busy) {
+        updatePending(row.id, { state: 'waiting' });
+        return false;
+      }
+      console.error(`${row.key}: ${e.message}`);
+      fail(row, e.message);
+    }
+    return true;
+  }
   let moved = Boolean(row.moved);
   try {
     // The status goes first, so an issue is not handed over if it cannot be moved.

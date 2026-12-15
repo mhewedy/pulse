@@ -4,6 +4,7 @@ import { $, el, dot, shortName, avatar } from './dom.js';
 import { stageOf, phaseOf, flagged, workDaysSince, STUCK_AFTER } from './rules.js';
 import { issues, members, tags, activity, render } from './state.js';
 import { draggable, droppable, openDrop } from './drag.js';
+import { queue } from './pending.js';
 import { openSuggestion } from './suggest.js';
 import { param, setParams } from './url.js';
 import { ticked, tick, renderPlanning } from './planning.js';
@@ -189,7 +190,46 @@ function openCard(issue) {
   $('card-title').replaceChildren(key, ' ',
     el('span', { className: `type ${KINDS[issue.type] ?? ''}` }, issue.type), ' ',
     ...(issue.priority ? [el('span', { className: URGENT.test(issue.priority) ? 'priority urgent' : 'priority' }, issue.priority)] : []));
-  $('card-summary').textContent = issue.summary;
+  // The title can be edited here; a new one is reviewed and queued like the other changes.
+  let title = issue.summary;
+  const shown = $('card-summary');
+  const box = $('card-name-box');
+  const paint = () => {
+    shown.textContent = title;
+    shown.classList.toggle('edited', title !== issue.summary);
+  };
+  shown.hidden = false;
+  box.hidden = true;
+  paint();
+  const edit = () => {
+    box.value = title;
+    shown.hidden = true;
+    box.hidden = false;
+    box.focus();
+    box.select();
+  };
+  const finish = (keep) => {
+    if (box.hidden) return;
+    const typed = box.value.replace(/\s+/g, ' ').trim();
+    if (keep && typed) title = typed;
+    box.hidden = true;
+    shown.hidden = false;
+    paint();
+    update();
+  };
+  shown.ondblclick = edit;
+  $('card-edit').onclick = edit;
+  box.onblur = () => finish(true);
+  box.onkeydown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      finish(true);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      finish(false);
+    }
+  };
 
   const status = $('card-status');
   const statuses = [...$('board-heads').querySelectorAll('.board-head span:not(.dot)')].map((n) => n.textContent);
@@ -201,7 +241,7 @@ function openCard(issue) {
 
   // The dot and the initials follow what is picked.
   const update = () => {
-    $('card-go').disabled = status.value === issue.status && !person.value;
+    $('card-go').disabled = status.value === issue.status && !person.value && title === issue.summary;
     $('card-dot').style.background = `var(--s${stageOf({ status: status.value })})`;
     const next = people.find((p) => p.id === person.value);
     const id = next?.id ?? issue.assigneeId;
@@ -215,9 +255,39 @@ function openCard(issue) {
   $('card-go').onclick = () => {
     const next = people.find((p) => p.id === person.value);
     $('card').close();
-    openDrop({ ...from, keys: [issue.key] }, { status: status.value, who: next?.who ?? from.who, id: next?.id ?? from.id });
+    const move = () => openDrop({ ...from, keys: [issue.key] }, { status: status.value, who: next?.who ?? from.who, id: next?.id ?? from.id });
+    const moving = status.value !== issue.status || Boolean(next);
+    if (title === issue.summary) move();
+    else openRename(issue, title, moving ? move : null);
   };
   $('card').showModal();
+}
+
+// A new title, shown as it was and as it will be, before it goes to the queue. Any status or
+// assignee change that came with it opens its own box afterwards.
+function openRename(issue, title, then) {
+  $('send-title').textContent = 'Rename';
+  $('send-status').textContent = then ? 'The change of status or assignee follows next.' : '';
+  $('send-list').replaceChildren(el('div', { className: 'item' }, el('div', {},
+    el('div', {}, link(issue)),
+    el('div', { dir: 'auto' }, issue.summary),
+    el('div', { className: 'muted' }, 'becomes'),
+    el('div', { dir: 'auto' }, title))));
+  $('send-go').disabled = false;
+  $('send-go').textContent = 'Rename';
+  $('send-go').onclick = async () => {
+    $('send-go').disabled = true;
+    try {
+      await queue([{ key: issue.key, summary: issue.summary, url: issue.url, rename: { to: title } }]);
+      $('send').close();
+      render();
+      then?.();
+    } catch (e) {
+      $('send-go').disabled = false;
+      $('send-status').textContent = `Not saved. ${e.message}`;
+    }
+  };
+  $('send').showModal();
 }
 
 $('card-close').onclick = () => $('card').close();

@@ -180,7 +180,11 @@
 
 <dialog id="card" aria-labelledby="card-title">
   <h2 id="card-title"></h2>
-  <p id="card-summary" dir="auto"></p>
+  <div id="card-name">
+    <p id="card-summary" dir="auto" title="Double-click to edit the title"></p>
+    <textarea id="card-name-box" dir="auto" rows="2" maxlength="255" aria-label="Title" hidden></textarea>
+    <button type="button" class="link" id="card-edit" aria-label="Edit the title" title="Edit the title">✎</button>
+  </div>
   <div id="card-choices">
     <label><span><i class="dot" id="card-dot" aria-hidden="true"></i>Status</span> <select id="card-status" autofocus></select></label>
     <label><span>Assignee</span> <span class="with"><span id="card-face"></span><select id="card-person"></select></span></label>

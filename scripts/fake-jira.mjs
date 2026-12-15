@@ -91,6 +91,10 @@ createServer(async (req, res) => {
       one.fields.status.name = body.transition.id === start.id ? 'In Progress' : 'Done';
       return send(204);
     }
+    if (req.method === 'PUT' && !pathname.endsWith('/assignee') && body?.fields?.summary) {
+      one.fields.summary = body.fields.summary;
+      return send(204);
+    }
     if (req.method === 'PUT' && pathname.endsWith('/assignee')) {
       if (one.key === 'ORB-3') return send(403, { errorMessages: ['You cannot assign this one.'] });
       if (!limited) {
