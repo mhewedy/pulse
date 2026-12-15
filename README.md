@@ -1,6 +1,14 @@
-# Pulse
+<p align="center"><img src="electron/icon.png" width="96" alt="Pulse icon"></p>
+
+<h1 align="center">Pulse</h1>
+
+<p align="center"><img src="docs/banner.png" alt="Pulse: your Jira sprint, live in one window"></p>
 
 Live view of a Jira sprint: tasks per assignee and status. It reads from Jira, and changes something there only when you press a button: creating an issue, reassigning, or moving a status or sprint.
+
+## What it does
+
+![What Pulse does](docs/features.png)
 
 ## Screenshots
 
