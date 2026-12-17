@@ -55,7 +55,7 @@ const ABOUT = {
   release: [
     'Each fix version in the sprint has a card. The sprint release also counts every issue with no version yet.',
     'The likely date is what is left, divided by the issues the sprint finished per working day over the last 5, in working days from today.',
-    'Done means Awaiting Release or Done. Every issue counts the same, whatever its size, and other sprints are not counted.',
+    'Done means Awaiting Release or Done. Every issue counts the same, whatever its size. Test cases and other sprints are not counted.',
   ],
   forecast: [
     `The solid line is what is left (issues not yet in ${DONE}), as in the burndown.`,

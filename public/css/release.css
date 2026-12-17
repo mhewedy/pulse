@@ -24,4 +24,5 @@
 .release td.age.late { color: var(--s0); font-weight: 600; }
 .release .more { margin: 10px 16px 0 0; }
 .release .loose { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+.release .loose-actions { display: flex; gap: 16px; align-items: center; }
 .release-note { margin: 0; text-align: center; font-size: 12px; }

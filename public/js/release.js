@@ -11,6 +11,8 @@ const DAY = 86_400_000;
 const NEAR_END = 7 * DAY;
 // Unfinished issues listed before the rest are asked for.
 const FIRST = 8;
+// Test cases do not ship in a release, so this tab leaves them out altogether.
+const shipped = () => issues.filter((i) => i.type !== 'Test Case');
 const PHASES = [['dev', 'Dev', 'var(--s1)'], ['qa', 'QA', 'var(--s3)'], ['done', 'Done', 'var(--s4)']];
 
 // What was opened or closed by hand stays so through the refresh every minute.
@@ -44,9 +46,9 @@ function after(workingDays) {
 }
 
 // The sprint's own release takes every issue with no version yet, as the version is set late.
-function releases() {
+function releases(among) {
   const found = new Map();
-  for (const issue of issues) {
+  for (const issue of among) {
     for (const version of issue.versions ?? []) {
       if (!found.has(version.id)) found.set(version.id, { ...version, tagged: [] });
       found.get(version.id).tagged.push(issue);
@@ -64,7 +66,7 @@ function releases() {
     main = { id: 'sprint', name: "This sprint's release", due: end, tagged: [], unnamed: true };
     all.push(main);
   }
-  const loose = issues.filter((i) => !i.versions?.length);
+  const loose = among.filter((i) => !i.versions?.length);
   main.main = true;
   main.untagged = loose.length;
   return {
@@ -173,16 +175,24 @@ function card(release, pace, since) {
     ] : []));
 }
 
+// Jira's own search for the issues the warning counts, to open or to send on.
+function searchUrl(issue) {
+  const jql = [`project = "${$('project').value}"`, `sprint = ${Number($('sprint').value)}`, 'issuetype != "Test Case"', 'fixVersion is EMPTY',
+    '(status in (Deployment, Testing, "Awaiting Release") OR statusCategory = Done)'].join(' AND ');
+  return `${issue.url.split('/browse/')[0]}/issues/?jql=${encodeURIComponent(`${jql} ORDER BY status, assignee`)}`;
+}
+
 export function renderRelease() {
   const body = $('release-body');
-  if (!issues.length) {
-    body.replaceChildren(el('p', { className: 'muted' }, 'This sprint has no issues.'));
+  const among = shipped();
+  if (!among.length) {
+    body.replaceChildren(el('p', { className: 'muted' }, 'This sprint has no issues for a release.'));
     return;
   }
   // Until the history arrives the pace is unknown, which is not the same as there being none.
-  const pace = activity ? sprintPace() : undefined;
+  const pace = activity ? sprintPace(new Set(among.map((i) => i.key))) : undefined;
   const since = new Map((activity ?? []).map((a) => [a.key, a.since]));
-  const { list, loose } = releases();
+  const { list, loose } = releases(among);
   body.replaceChildren(
     el('div', { className: 'release-keys muted' },
       ...PHASES.map(([, name, tone]) => el('span', {}, el('i', { style: `background:${tone}` }), name)),
@@ -191,8 +201,11 @@ export function renderRelease() {
     ...(loose.length ? [el('section', { className: 'card release' },
       el('div', { className: 'loose' },
         el('span', { className: 'verdict risk' }, `⚠ ${loose.length === 1 ? '1 issue is' : `${loose.length} issues are`} in Deployment or later with no fix version`),
-        el('button', { type: 'button', className: 'link', ariaExpanded: String(showLoose), onclick: () => { showLoose = !showLoose; render(); } },
-          showLoose ? 'Hide them' : 'Show them')),
+        el('span', { className: 'loose-actions' },
+          el('button', { type: 'button', className: 'link', ariaExpanded: String(showLoose), onclick: () => { showLoose = !showLoose; render(); } },
+            showLoose ? 'Hide them' : 'Show them'),
+          el('a', { className: 'link', href: searchUrl(loose[0]), target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗'),
+          copyLink({ key: 'this search', url: searchUrl(loose[0]) }))),
       ...(showLoose ? [rows(loose, since)] : []))] : []),
-    el('p', { className: 'muted release-note' }, "Counts and forecasts cover only this sprint's issues."));
+    el('p', { className: 'muted release-note' }, "Counts and forecasts cover only this sprint's issues, without test cases."));
 }

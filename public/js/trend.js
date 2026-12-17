@@ -34,9 +34,9 @@ function days() {
   return last;
 }
 
-function countAt({ date, at }) {
+function countAt({ date, at }, among = activity) {
   const counts = { date, total: 0, handed: 0, passed: 0 };
-  for (const { created, status, moves } of activity) {
+  for (const { created, status, moves } of among) {
     if (created > at) continue;
     const then = moves.filter((m) => m[2] <= at).at(-1)?.[1] ?? moves[0]?.[0] ?? status;
     const phase = phaseOf({ status: then });
@@ -48,7 +48,7 @@ function countAt({ date, at }) {
 }
 
 // The sprint's working days from its start to its end, the days still to come included.
-function sprintDays() {
+function sprintDays(among = activity) {
   const sprint = sprints.find((x) => String(x.id) === $('sprint').value);
   if (!sprint?.startDate || !sprint?.endDate) return [];
   const now = Date.now();
@@ -59,12 +59,12 @@ function sprintDays() {
     if (!WEEKEND.includes(day.getDay())) found.push(new Date(day).setHours(23, 59, 59, 999));
   }
   const start = new Date(sprint.startDate).getTime();
-  const base = countAt({ date: start, at: Math.min(start, now) });
+  const base = countAt({ date: start, at: Math.min(start, now) }, among);
   const first = base.total - base.passed;
   const points = found.map((date, n) => {
     const point = { date, plan: found.length > 1 ? first * (1 - n / (found.length - 1)) : first, left: null };
     if (date - 86_400_000 < now) { // today counts, as of now; days to come stay empty
-      const counted = countAt({ date, at: Math.min(date, now) });
+      const counted = countAt({ date, at: Math.min(date, now) }, among);
       point.left = counted.total - counted.passed;
       Object.assign(point, { total: counted.total, handed: counted.handed, passed: counted.passed });
     }
@@ -184,8 +184,8 @@ function renderCycle() {
 // The pace is what finished per working day over the last few days; the forecast carries it forward.
 export const PACE_DAYS = 5;
 
-function forecast() {
-  const points = sprintDays();
+function forecast(among) {
+  const points = sprintDays(among);
   const past = points.filter((p) => p.left !== null);
   if (points.length < 2 || past.length < 2) return null;
   const window = past.slice(-(PACE_DAYS + 1));
@@ -212,8 +212,8 @@ function forecast() {
   return { points, now, pace, finish: left > 0 ? null : index, endIndex, dates, along, nowIndex };
 }
 
-// Issues finished per working day lately, or null where a forecast cannot be made.
-export const sprintPace = () => forecast()?.pace ?? null;
+// Issues finished per working day lately, among those with these keys, or null where a forecast cannot be made.
+export const sprintPace = (keys) => forecast(activity.filter((a) => keys.has(a.key)))?.pace ?? null;
 
 function renderForecast() {
   $('forecast').hidden = !activity.length;
@@ -283,7 +283,7 @@ function renderForecast() {
 function drawLines(kind, id) {
   const card = $(id);
   const burn = kind === 'burndown';
-  const points = !activity.length ? [] : burn ? sprintDays() : days().map(countAt);
+  const points = !activity.length ? [] : burn ? sprintDays() : days().map((day) => countAt(day));
   // One day is not a trend, and a sprint without dates has no line to burn down.
   const missing = burn ? points.length < 2 : points.length < 2;
   card.hidden = missing && !(burn && activity.length);
