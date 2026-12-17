@@ -52,6 +52,11 @@ const ABOUT = {
     `The solid line is the middle one; the dashed line is the time 85% of the issues stayed within. Slower ones are red.`,
     `Issues that never left Open in Jira\u2019s history are left out. Click a dot to open the issue.`,
   ],
+  release: [
+    'Each fix version in the sprint has a card. The sprint release also counts every issue with no version yet.',
+    'The likely date is what is left, divided by the issues the sprint finished per working day over the last 5, in working days from today.',
+    'Done means Awaiting Release or Done. Every issue counts the same, whatever its size, and other sprints are not counted.',
+  ],
   forecast: [
     `The solid line is what is left (issues not yet in ${DONE}), as in the burndown.`,
     `The dashed line carries on from today at the pace of the last 5 working days: how many issues reached ${DONE} per working day.`,

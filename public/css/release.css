@@ -1,0 +1,27 @@
+/* The Release tab: one card per fix version. */
+#release-body { display: grid; gap: 14px; max-width: 1180px; margin: 0 auto; }
+.release-keys { display: flex; gap: 16px; justify-content: flex-end; align-items: center; font-size: 12px; }
+.release-keys i:not(.info) { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; }
+.release-top { display: grid; grid-template-columns: 230px minmax(0, 1fr) 250px; gap: 24px; align-items: center; font-size: 13px; }
+@media (max-width: 900px) { .release-top { grid-template-columns: minmax(0, 1fr); gap: 10px; } .release-verdict { text-align: left; } }
+.release h3 { margin: 0; font-size: 17px; }
+.release h3 button { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; }
+.release .progress { display: flex; gap: 2px; height: 12px; margin: 0 0 6px; border-radius: 6px; overflow: hidden; background: var(--line); }
+.release-verdict { text-align: right; }
+.verdict { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; --tone: var(--ink-2); background: color-mix(in srgb, var(--tone) 13%, var(--surface)); color: color-mix(in srgb, var(--tone) 75%, var(--ink)); }
+.verdict.ok { --tone: var(--s4); }
+.verdict.late { --tone: var(--s0); }
+.verdict.risk { --tone: #c98500; }
+.release .why { margin: 10px 0 0; font-size: 12.5px; }
+.release table { width: 100%; margin-top: 12px; border-collapse: collapse; border-top: 1px solid var(--line); font-size: 13px; }
+.release td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
+.release td.key, .release td.who, .release td.at, .release td.age { width: 1%; white-space: nowrap; }
+.release td[dir] { width: 100%; }
+.release td.key a { margin-right: 4px; font-weight: 600; }
+.release td .dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+.release td.age { text-align: right; }
+.release td.age.warm { color: color-mix(in srgb, #c98500 65%, var(--ink)); font-weight: 600; }
+.release td.age.late { color: var(--s0); font-weight: 600; }
+.release .more { margin: 10px 16px 0 0; }
+.release .loose { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+.release-note { margin: 0; text-align: center; font-size: 12px; }

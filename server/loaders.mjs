@@ -55,7 +55,7 @@ export async function loadIssues(project, sprintId) {
   do {
     page = await jira(
       `/rest/agile/1.0/sprint/${sprintId}/issue?startAt=${all.length}&maxResults=100` +
-        `&jql=${jql}&fields=summary,assignee,status,issuetype,priority,updated,subtasks,parent`,
+        `&jql=${jql}&fields=summary,assignee,status,issuetype,priority,updated,subtasks,parent,fixVersions`,
     );
     all.push(...page.issues);
   } while (all.length < page.total && page.issues.length);
@@ -73,6 +73,7 @@ export async function loadIssues(project, sprintId) {
     parent: f.parent?.key ?? null,
     priority: f.priority?.name ?? '',
     updated: f.updated,
+    versions: (f.fixVersions ?? []).map(({ id, name, releaseDate, released }) => ({ id, name, releaseDate: releaseDate ?? null, released: Boolean(released) })),
     subtasks: (f.subtasks ?? []).map(({ fields }) => ({ status: fields.status.name, category: fields.status.statusCategory?.key })),
   }));
 }

@@ -12,7 +12,7 @@ import { addNew } from './create.js';
 
 const URGENT = /blocker|critical|high/i;
 // A card's age turns amber after this many working days in a status, and red after STUCK_AFTER.
-const WARM_AFTER = 2;
+export const WARM_AFTER = 2;
 // Circle colours that tell people's rows apart. They are handed out over everyone in the sprint,
 // so filtering never repaints anyone and none repeats until there are more people than colours.
 const FACES = ['#3b6fd4', '#0f7c6c', '#7a4fb8', '#a85a12', '#b23a6f', '#4a7a1e', '#a93e38', '#2a7497', '#77671a', '#636a78'];
@@ -63,7 +63,7 @@ function face(who, person) {
 }
 
 // One click puts the issue's Jira address on the clipboard, and says so for a moment.
-function copyLink(issue) {
+export function copyLink(issue) {
   const button = el('button', { type: 'button', className: 'copy', title: 'Copy the Jira link', ariaLabel: `Copy the link to ${issue.key}` }, '⧉');
   button.onclick = async () => {
     const ok = await navigator.clipboard.writeText(issue.url).then(() => true, () => false);

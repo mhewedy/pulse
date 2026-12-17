@@ -7,7 +7,7 @@ main > header { display: block; position: relative; margin: 0 -32px 16px; backgr
 .logo { display: grid; place-items: center; width: 28px; height: 28px; flex: none; margin-right: 6px; border-radius: 7px; background: var(--accent); color: var(--surface); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .filters { flex-wrap: wrap; }
-.filters select { max-width: 280px; margin: 0; padding: 3px 10px; background: var(--tint); font-size: 13px; font-weight: 600; }
+.filters select { field-sizing: content; max-width: 190px; text-overflow: ellipsis; margin: 0; padding: 3px 10px; background: var(--tint); font-size: 13px; font-weight: 600; }
 .filters option { background: var(--surface); }
 #sprint-dates { font-size: 12px; }
 .topbar .views { grid-column: 2; margin: 0; }
@@ -18,8 +18,8 @@ main > header { display: block; position: relative; margin: 0 -32px 16px; backgr
 .status #updated { min-height: 0; font-size: 12px; }
 button.icon { width: 30px; height: 30px; padding: 0; font-size: 16px; line-height: 1; color: var(--ink-2); }
 button.icon:disabled { opacity: .45; cursor: default; }
-/* Wider pickers where there is room. The left side may then take more than the right, which moves the views a little. */
-@media (min-width: 1400px) { .topbar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); } .filters select { min-width: clamp(200px, 14vw, 240px); } }
+/* Where there is room, the left side may then take more than the right, which moves the views a little. */
+@media (min-width: 1400px) { .topbar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); } }
 /* In the desktop app this row is the title bar too: the window is dragged by it, and the system's buttons sit over its end. */
 .titled main > header { -webkit-app-region: drag; }
 .titled :is(header button, header select, header a, header input, header label, dialog, [popover]) { -webkit-app-region: no-drag; }
@@ -31,6 +31,8 @@ button.icon:disabled { opacity: .45; cursor: default; }
 .titled .topbar .views button { padding: 7px 20px; font-size: 15px; }
 .titled button.icon { width: 38px; height: 38px; font-size: 18px; }
 .titled { scroll-padding-top: 74px; }
+/* Closer tabs on smaller screens, so that all of them fit. */
+@media (max-width: 1400px) { .topbar .views button, .titled .topbar .views button { padding-inline: 10px; } .titled .filters select { max-width: 170px; font-size: 14px; } }
 /* In a narrow window the lines stack below a strip of their own, which stays for dragging. */
 @media (max-width: 1150px) {
   .titled .topbar { padding: calc(env(titlebar-area-height, 0px) + 8px) 20px 8px; }

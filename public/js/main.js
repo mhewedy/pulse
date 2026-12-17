@@ -9,6 +9,7 @@ import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
 import { renderDetail } from './detail.js';
 import { renderBoard } from './board.js';
+import { renderRelease } from './release.js';
 import { loadProject, refreshProject, renderProject } from './project.js';
 import { initSetup } from './setup.js';
 import { initInfo } from './info.js';
@@ -32,6 +33,7 @@ onRender(() => {
   renderMatrix(statuses);
   renderDetail();
   renderBoard(statuses);
+  renderRelease();
   renderProject();
   renderPending();
 });
@@ -101,7 +103,7 @@ let first = linked ?? recall('view');
 let firstAs = (linked ? param('as') : recall('as')) === 'counts' ? 'counts' : 'cards';
 if (first === 'team') [first, firstAs] = ['board', 'counts'];
 if (linked === 'team') setParams({ view: first, as: firstAs });
-showView(['board', 'project', 'pending'].includes(first) ? first : 'overview');
+showView(['board', 'release', 'project', 'pending'].includes(first) ? first : 'overview');
 showAs(firstAs);
 
 // The bar at the top of the page. Change history is by far the slowest part, so it gets most of the

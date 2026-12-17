@@ -182,7 +182,7 @@ function renderCycle() {
 }
 
 // The pace is what finished per working day over the last few days; the forecast carries it forward.
-const PACE_DAYS = 5;
+export const PACE_DAYS = 5;
 
 function forecast() {
   const points = sprintDays();
@@ -211,6 +211,9 @@ function forecast() {
   }
   return { points, now, pace, finish: left > 0 ? null : index, endIndex, dates, along, nowIndex };
 }
+
+// Issues finished per working day lately, or null where a forecast cannot be made.
+export const sprintPace = () => forecast()?.pace ?? null;
 
 function renderForecast() {
   $('forecast').hidden = !activity.length;

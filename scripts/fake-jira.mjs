@@ -72,6 +72,13 @@ for (let n = 0; n < ACTIVE; n++) {
   issue.changelog.histories = COLUMNS.slice(1, column + 1).map((to, k) => step(Math.min(began + k * 0.7 * DAY, Date.now() - 60_000 * (60 - k)), COLUMNS[k], to, people[(n + k) % people.length]));
 }
 for (const i of issues) i.fields[SPRINT_FIELD] = [sprintText(24)];
+// Fix versions are set late: some issues past Dev have one, a few were missed.
+const dayFrom = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+const sprintRelease = { id: '32', name: 'Release 3.2', releaseDate: dayFrom(Number(process.env.FAKE_END_DAYS) || 16), released: false };
+const patch = { id: '311', name: 'Release 3.1.1', releaseDate: dayFrom(3), released: false };
+issues.filter((i) => ['Testing', 'Awaiting Release', 'Done'].includes(i.fields.status.name)).forEach((issue, n) => {
+  if (n % 9 !== 4) issue.fields.fixVersions = [n % 7 === 3 ? patch : sprintRelease];
+});
 const inSprint = new Set(issues.map((i) => i.key));
 
 // FAKE_HISTORY=80 (the default with FAKE_FINISHED) adds that many older issues from the four months before, in

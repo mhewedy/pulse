@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/css/board.css">
 <link rel="stylesheet" href="/css/project.css">
 <link rel="stylesheet" href="/css/pending.css">
+<link rel="stylesheet" href="/css/release.css">
 <link rel="stylesheet" href="/css/look.css">
 <link rel="stylesheet" href="/css/header.css">
 </head>
@@ -32,6 +33,7 @@
       <nav class="views" aria-label="View">
         <button type="button" data-view="overview">Overview</button>
         <button type="button" data-view="board">Board <span id="team-warn" hidden></span></button>
+        <button type="button" data-view="release">Release</button>
         <button type="button" data-view="project">Project</button>
         <button type="button" data-view="pending">Pending <span id="pending-count" hidden></span></button>
       </nav>
@@ -148,6 +150,7 @@
       <div class="scroll"><table class="issues" id="issues"></table></div>
     </section>
   </div>
+  <div id="view-release" hidden><div id="release-body"></div></div>
   <div id="view-project" hidden><div id="project-body"></div></div>
   <div id="view-pending" hidden>
     <section class="card">
