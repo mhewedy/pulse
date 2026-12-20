@@ -62,21 +62,36 @@
 .changes .state { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--plane); }
 .changes .state.ok { color: #0a6b0a; background: #e6f4e6; }
 .changes .state.fresh { color: #8a5a00; background: #fdf1d6; }
-#change-form { width: min(920px, 96vw); }
+#change-form { width: min(980px, 96vw); }
+#change-form.multi { width: min(1180px, 96vw); }
+/* What the Changes share, two fields to a row. */
+.change-same { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin-bottom: 8px; }
+.change-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; align-items: center; }
+.multi .change-row { grid-template-columns: 150px minmax(0, 1fr) 40px; }
+.change-row.wide { grid-column: 1 / -1; }
+.change-row:has(> textarea) { align-items: start; }
+.change-row:has(> textarea) > span, .change-row:has(> textarea) > button { padding-top: 9px; }
+@media (max-width: 900px) { .change-same { grid-template-columns: minmax(0, 1fr); } }
+.change-label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+/* What differs: a column in its own colour for each Change. Orange, yellow and green already mean Dev, QA and Done. */
+.c1 { --c: #2f5fb3; }
+.c2 { --c: #0f7b7b; }
+.c3 { --c: #7a4bb5; }
+.c4 { --c: #b0406e; }
+.change-differ { display: grid; grid-template-columns: 150px repeat(var(--n), minmax(0, 1fr)) 40px; column-gap: 8px; align-items: center; margin-bottom: 14px; }
+.change-head { display: flex; justify-content: space-between; align-items: center; padding: 5px 10px; border-radius: 10px 10px 0 0; color: #fff; background: var(--c); }
+.change-head button { padding: 0 4px; border: 0; background: none; font: inherit; font-size: 18px; line-height: 1; color: inherit; cursor: pointer; }
+.change-cell { align-self: stretch; padding: 5px 7px; border: solid var(--c); border-width: 0 3px; background: color-mix(in srgb, var(--c) 10%, var(--surface)); }
+.change-cell.end { border-bottom-width: 3px; border-radius: 0 0 10px 10px; }
+.change-cell .change-input { border-color: color-mix(in srgb, var(--c) 45%, var(--surface)); }
+#change-rows h4 { margin: 0 0 8px; }
 #change-form p { margin: 0 0 8px; }
 #change-count { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 #change-count button[aria-pressed="true"] { color: var(--surface); background: var(--accent); border-color: var(--accent); }
 #change-count[hidden], #change-more[hidden], #change-rewrite[hidden] { display: none; }
-.change-row, .change-heads { display: grid; grid-template-columns: 170px minmax(0, 1fr) 58px; gap: 8px; align-items: center; margin-bottom: 8px; }
-.two .change-row, .two .change-heads { grid-template-columns: 170px minmax(0, 1fr) minmax(0, 1fr) 58px; }
-.two .shared > .change-input { grid-column: span 2; }
-.change-heads b { padding: 3px; border-radius: 6px; text-align: center; color: var(--surface); background: var(--accent); }
 .change-row > span { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
 .change-input { box-sizing: border-box; height: 38px; width: 100%; max-width: none; min-width: 0; margin: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); }
-textarea.change-input { height: auto; align-self: stretch; resize: vertical; }
-.change-row:has(> textarea) { align-items: start; }
-.change-row:has(> textarea) > span, .change-row:has(> textarea) > button { padding-top: 9px; }
-.two .change-row:not(.shared) > .change-input { border: 2px solid var(--accent); }
+textarea.change-input { height: auto; resize: vertical; }
 #change-more { margin-bottom: 10px; }
 #change-more summary { margin-bottom: 8px; cursor: pointer; }
 .change-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px 178px; }

@@ -222,7 +222,7 @@ export async function saveChange(req, res, project, key) {
   json(res, 200, { key });
 }
 
-export const changeForm = (project) => cached(`${project} change form`, 3_600_000, () => loadChangeForm(project));
+export const changeForm = (project) => cached(`${project} change form`, 3_600_000, () => loadChangeForm(project), { behind: true });
 
 async function changeFields({ project, versionId, title, description, values }) {
   const { data: form } = await changeForm(project);

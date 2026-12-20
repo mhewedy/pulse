@@ -136,26 +136,33 @@ function startWith(ask, had) {
   return ask.choices.some((c) => c.id === id) ? id : '';
 }
 
-// The two kinds a release usually gets, from the last release that had two: "API Change - x" is "API Change".
+// The kinds of Change a project makes, from the recent ones: "API Change - x" is "API Change". The pair
+// the last release with two of them had comes first, as that is what a release usually gets.
 function kindsIn(changes) {
+  const kind = (summary) => summary.split(' - ')[0].trim();
   const releases = {};
   for (const { fields } of changes) {
-    for (const version of fields.fixVersions ?? []) (releases[version.id] ??= []).push(fields.summary.split(' - ')[0].trim());
+    for (const version of fields.fixVersions ?? []) (releases[version.id] ??= []).push(kind(fields.summary));
   }
   const found = Object.entries(releases).sort((a, b) => b[0] - a[0]).map(([, names]) => [...new Set(names)]).find((n) => n.length > 1);
-  return found ? found.slice(0, 2).sort() : null;
+  if (!found) return null;
+  const others = changes.filter((c) => c.fields.summary.includes(' - ')).map((c) => kind(c.fields.summary));
+  return [...new Set([...found.slice(0, 2).sort(), ...others])].slice(0, 4);
 }
 
 // What creating a Change takes here: its issue type, the fields its screen has, and how the last one was filled.
 export async function loadChangeForm(project) {
+  // Four reads in a row often meet Jira's rate limit, so each may be told to wait more often than usual
+  // (starting below 1 allows that many more tries).
+  const read = (path) => jira(path, -6, 120_000);
   const base = `/rest/api/2/issue/createmeta/${project}/issuetypes`;
-  const types = (await jira(`${base}?maxResults=100`)).values;
+  const types = (await read(`${base}?maxResults=100`)).values;
   const type = types.find((t) => /^change$/i.test(t.name)) ?? types.find((t) => /^change request$/i.test(t.name));
   if (!type) return { problem: 'This project has no issue type named Change.' };
   const all = [];
   let page;
   do {
-    page = await jira(`${base}/${type.id}?startAt=${all.length}&maxResults=100`);
+    page = await read(`${base}/${type.id}?startAt=${all.length}&maxResults=100`);
     all.push(...page.values);
   } while (!page.isLast && page.values.length);
   if (!all.some((f) => f.fieldId === 'fixVersions')) {
@@ -169,7 +176,7 @@ export async function loadChangeForm(project) {
   }
   const usable = offered.filter((o) => o.ask);
   const jql = `project = ${project} AND issuetype = ${type.id} ORDER BY created DESC`;
-  const found = (await jira(`/rest/api/2/search?jql=${encodeURIComponent(jql)}&maxResults=10&fields=${['summary', 'fixVersions', ...usable.map((o) => o.ask.id)].join(',')}`)).issues;
+  const found = (await read(`/rest/api/2/search?jql=${encodeURIComponent(jql)}&maxResults=10&fields=${['summary', 'fixVersions', ...usable.map((o) => o.ask.id)].join(',')}`)).issues;
   const last = found[0]?.fields ?? {};
   return {
     type: type.id,

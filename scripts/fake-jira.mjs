@@ -142,6 +142,8 @@ createServer(async (req, res) => {
       { fieldId: 'customfield_5', name: 'Planned start', schema: { type: 'datetime', custom: 'x:datetime' } },
       { fieldId: 'customfield_6', name: 'Justification', schema: { type: 'string', custom: 'x:textarea' } },
       ...(tightened ? [{ fieldId: 'customfield_8', name: 'Approver note', required: true, schema: { type: 'string', custom: 'x:textfield' } }] : []),
+      { fieldId: 'customfield_9', name: 'Is there a change in the database?', schema: { type: 'option' }, allowedValues: [{ id: '91', value: 'Yes' }, { id: '92', value: 'No' }] },
+      { fieldId: 'customfield_10', name: 'Impacted Tables and Columns', schema: { type: 'string', custom: 'x:textarea' } },
       { fieldId: 'customfield_7', name: 'A table', schema: { type: 'string', custom: 'x:stagil-table-field' } },
     ] });
   }
