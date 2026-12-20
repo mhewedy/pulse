@@ -273,7 +273,12 @@ async function usedBefore(project, id) {
 
 // The moves open to one Change, each with the fields its step shows. Required ones must be filled
 // here or in Jira; the others are offered, and left as they are when nothing is typed.
-export async function loadChangeMoves(key) {
+// As last offered to a Change of this project in this status, to be shown while Jira is asked.
+const changeShape = (key, status) => `change-moves ${connection().url} ${key.split('-')[0]}|${status}`;
+
+export const rememberedChangeMoves = (key, status) => JSON.parse(readSetting(changeShape(key, status)) || 'null');
+
+export async function loadChangeMoves(key, status) {
   const { transitions } = await jira(`/rest/api/2/issue/${key}/transitions?expand=transitions.fields`, -6, 120_000);
   const moves = transitions.map(({ id, name, to, fields = {} }) => {
     const all = Object.entries(fields).map(([field, f]) => ({ ask: askNew(field, f) ?? askFor(field, f), required: Boolean(f.required && !f.hasDefaultValue) }));
@@ -292,6 +297,8 @@ export async function loadChangeMoves(key) {
     // Without the list the field can still be typed, so a failure here is not one for the move.
     if (ask.kind === 'text' && /branch/i.test(ask.name)) ask.suggest = await usedBefore(key.split('-')[0], ask.id).catch(() => []);
   }
+  // What this Change holds already is its own, so it is not remembered for the others.
+  if (status) writeSetting(changeShape(key, status), JSON.stringify(moves, (name, v) => (name === 'value' ? undefined : v)));
   return moves;
 }
 

@@ -139,29 +139,25 @@ async function openMove(change) {
   save.disabled = true;
   status.textContent = 'Reading the moves Jira allows…';
   $('change-move').showModal();
-  let moves;
-  try {
-    ({ data: moves } = await get(`/api/change-moves/${change.key}`));
-  } catch (e) {
-    if (request === moving) status.textContent = `The moves could not be read. ${e.message}`;
-    return;
-  }
-  if (request !== moving) return;
-  if (!moves.length) return void (status.textContent = 'Jira allows no move from here.');
 
+  let moves = [];
   let inputs = [];
-  const draw = () => {
-    const move = moves.find((m) => m.id === pick.value);
-    inputs = (move?.fields ?? []).map((field) => {
-      if (!field.suggest?.length) {
-        const input = control(field);
-        input.value = field.value ?? '';
-        return { field, input };
-      }
-      // A list of what was used before, which gives way to a box for anything else.
-      const other = '\n';
-      const input = control({ ...field, choices: [...field.suggest.map((v) => ({ id: v, name: v })), { id: other, name: 'Other…' }] });
-      const entry = { field, input };
+  let note = ''; // shown where the move itself has nothing to say
+  const chosen = () => moves.find((m) => m.id === pick.value);
+  const say = () => { status.textContent = chosen()?.inJira ? 'This move needs details that can only be filled in Jira.' : note; };
+  const ready = () => {
+    const move = chosen();
+    save.disabled = !move || move.inJira || inputs.some((i) => i.field.required && !i.input.value.trim());
+  };
+  const other = '\n';
+  // "typed" is what had been filled in, when the fields are drawn a second time.
+  const entryFor = (field, typed) => {
+    // A list of what was used before, which gives way to a box for anything else.
+    const listed = field.suggest?.length && (!typed || field.suggest.includes(typed));
+    const input = control(listed ? { ...field, choices: [...field.suggest.map((v) => ({ id: v, name: v })), { id: other, name: 'Other…' }] } : field);
+    input.value = typed || (field.value ?? '');
+    const entry = { field, input };
+    if (listed) {
       input.onchange = () => {
         if (input.value !== other) return;
         entry.input = control(field);
@@ -169,27 +165,47 @@ async function openMove(change) {
         entry.input.focus();
         ready();
       };
-      return entry;
-    });
+    }
+    return entry;
+  };
+  const draw = (kept) => {
+    const move = chosen();
+    inputs = (move?.fields ?? []).map((field) => entryFor(field, kept?.get(field.id)));
     const row = ({ field, input }) => el('div', { className: 'change-row' }, el('span', {}, field.required ? `${field.name} *` : field.name), input);
     const rest = inputs.filter((i) => !i.field.required);
     $('move-rows').replaceChildren(...inputs.filter((i) => i.field.required).map(row),
       ...(rest.length ? [el('p', { className: 'muted' }, 'Optional. What is left blank stays as it is.'), ...rest.map(row)] : []));
     $('move-warn').hidden = !/deploy/i.test(move?.name ?? '');
-    status.textContent = move?.inJira ? 'This move needs details that can only be filled in Jira.' : '';
     save.textContent = move ? `Move to ${move.to}` : 'Move';
+    say();
     ready();
   };
-  const ready = () => {
-    const move = moves.find((m) => m.id === pick.value);
-    save.disabled = !move || move.inJira || inputs.some((i) => i.field.required && !i.input.value.trim());
-  };
   // Nothing is picked to start with: a move may start a deployment.
-  pick.replaceChildren(el('option', { value: '' }, 'Choose…'), ...moves.map((m) => el('option', { value: m.id }, `${m.name} → ${m.to}`)));
-  $('move-pick-row').hidden = false;
-  pick.onchange = draw;
+  const show = (list) => {
+    const picked = pick.value;
+    const kept = new Map(inputs.filter((i) => i.input.value !== other).map((i) => [i.field.id, i.input.value]));
+    moves = list;
+    pick.replaceChildren(el('option', { value: '' }, 'Choose…'), ...moves.map((m) => el('option', { value: m.id }, `${m.name} → ${m.to}`)));
+    pick.value = moves.some((m) => m.id === picked) ? picked : '';
+    $('move-pick-row').hidden = !moves.length;
+    draw(kept);
+  };
+  pick.value = '';
+  pick.onchange = () => draw();
   $('move-rows').oninput = ready;
-  status.textContent = '';
+
+  // The moves last offered from this status show at once; Jira is then asked, and they are redrawn
+  // only if it differs. It checks the move again when it is sent.
+  const url = `/api/change-moves/${change.key}?status=${encodeURIComponent(change.status)}`;
+  const bare = (list) => JSON.stringify(list, (name, v) => (name === 'value' ? undefined : v));
+  let shown = null;
+  const { data: before } = await get(`${url}&remembered`).catch(() => ({ data: null }));
+  if (request !== moving) return;
+  if (before?.length) {
+    shown = before;
+    note = 'Checking with Jira…';
+    show(before);
+  }
   save.onclick = async () => {
     const move = moves.find((m) => m.id === pick.value);
     save.disabled = true;
@@ -203,6 +219,25 @@ async function openMove(change) {
       status.textContent = `Nothing was saved. ${e.message}`;
     }
   };
+  let now;
+  try {
+    ({ data: now } = await get(url));
+  } catch (e) {
+    if (request !== moving) return;
+    note = shown ? 'Could not check with Jira. It will be checked when you move.' : `The moves could not be read. ${e.message}`;
+    return say();
+  }
+  if (request !== moving) return;
+  note = now.length ? '' : 'Jira allows no move from here.';
+  if (!shown || bare(shown) !== bare(now)) return show(now);
+  // The same moves: only what this Change already holds is new, and goes into what is still blank.
+  moves = now;
+  for (const entry of inputs) {
+    entry.field = chosen()?.fields.find((f) => f.id === entry.field.id) ?? entry.field;
+    if (!entry.input.value && entry.field.value) entry.input.value = entry.field.value;
+  }
+  say();
+  ready();
 }
 $('move-cancel').onclick = () => $('change-move').close();
 
