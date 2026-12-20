@@ -103,6 +103,13 @@ for (let n = 0; n < HISTORY; n++) {
 }
 
 
+// Some of the sprint release was worked on elsewhere: an older sprint, or none.
+issues.filter((i) => !inSprint.has(i.key)).slice(-6).forEach((issue, n) => {
+  issue.fields.fixVersions = [sprintRelease];
+  if (n % 2) delete issue.fields[SPRINT_FIELD];
+  if (n < 4) issue.fields.status = { name: n % 2 ? 'Testing' : 'Deployment', statusCategory: { key: 'indeterminate' } };
+});
+
 // What goes wrong on purpose: ORB-3 cannot be reassigned and its move asks for a reason,
 // and the first reassign is told to wait, as by Jira's rate limit.
 const start = { id: '2', name: 'Start', to: { name: 'In Progress' }, fields: {} };
@@ -197,6 +204,10 @@ createServer(async (req, res) => {
   if (req.method === 'POST' && /^\/rest\/agile\/1\.0\/sprint\/\d+\/issue$/.test(pathname)) return send(204);
   if (pathname === '/rest/agile/1.0/board') return send(200, { values: [{ id: 1 }], isLast: true });
   if (pathname === '/rest/agile/1.0/board/1/sprint') return send(200, { values: [{ id: 24, name: 'Sprint 24', state: 'active', startDate: new Date(Date.now() - 12 * 86_400_000).toISOString(), endDate: new Date(Date.now() + (Number(process.env.FAKE_END_DAYS) || 16) * 86_400_000).toISOString() }, ...created], isLast: true });
+  if (pathname === '/rest/api/2/search' && /unreleasedVersions/.test(req.url)) {
+    const found = issues.filter((i) => i.fields.fixVersions?.some((v) => !v.released));
+    return send(200, { total: found.length, issues: found });
+  }
   if (pathname === '/rest/agile/1.0/sprint/24/issue' || pathname === '/rest/api/2/search') {
     // A search of the whole project (the Project tab) sees the older issues too; the sprint's own never do.
     const jql = new URL(req.url, 'http://localhost').searchParams.get('jql') ?? '';

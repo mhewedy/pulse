@@ -2,7 +2,7 @@
 // and issues moved between them.
 import { $, el, shortName } from './dom.js';
 import { WEEKEND, STUCK_AFTER, ORDER, phaseOf, stageOf, workDaysSince } from './rules.js';
-import { activity, issues, sprints, render } from './state.js';
+import { activity, issues, sprints, render, withChanges } from './state.js';
 import { sprintPace, PACE_DAYS } from './trend.js';
 import { copyLink, WARM_AFTER } from './board.js';
 import { get, post, put } from './api.js';
@@ -28,7 +28,36 @@ let target = ''; // the version chosen in the bar at the bottom: an id, or 'none
 let known = { project: '', list: [], at: 0, error: '' }; // the project's versions, as Jira has them
 let reading = false;
 
-export const forgetVersions = () => { known.at = 0; };
+let apart = { project: '', list: [], read: 0, at: 0, error: '' }; // every issue of the unreleased versions
+let readingApart = false;
+
+export const forgetVersions = () => { known.at = 0; apart.at = 0; };
+
+// Asked again after a minute; the server answers from its cache until a change or five minutes.
+async function readApart() {
+  const project = $('project').value;
+  if (readingApart || $('view-release').hidden || !project) return;
+  const same = apart.project === project;
+  if (same && Date.now() - apart.at < 60_000) return;
+  readingApart = true;
+  try {
+    const { data, fetchedAt } = await get(`/api/project/${project}/release-issues${same && !apart.at ? '?fresh' : ''}`);
+    apart = { project, list: data, read: fetchedAt, at: Date.now(), error: '' };
+  } catch (e) {
+    apart = { project, list: same ? apart.list : [], read: same ? apart.read : 0, at: Date.now(), error: e.message };
+  }
+  readingApart = false;
+  render();
+}
+
+// Those of them that are not in the sprint on screen.
+function outside() {
+  if (apart.project !== $('project').value) return [];
+  const here = new Set(issues.map((i) => i.key));
+  return withChanges(apart.list.filter((i) => !here.has(i.key) && i.type !== 'Test Case'), apart.read);
+}
+
+const sprintOnScreen = () => sprints.find((s) => String(s.id) === $('sprint').value);
 
 // Read only while the tab is open, and again when it has aged.
 async function readVersions(fresh = false) {
@@ -74,7 +103,7 @@ function after(workingDays) {
 }
 
 // The sprint's own release takes every issue with no version yet, as the version is set late.
-function releases(among) {
+function releases(among, others) {
   const found = new Map((known.project === $('project').value ? known.list : []).map((v) => [v.id, { ...v, tagged: [] }]));
   for (const issue of among) {
     for (const version of issue.versions ?? []) {
@@ -99,13 +128,16 @@ function releases(among) {
     all.push(main);
   }
   const loose = among.filter((i) => !i.versions?.length);
+  // Which release is the sprint's was settled by the sprint's own issues; only now do the others count.
+  for (const v of all) v.outside = v.released ? [] : others.filter((i) => i.versions?.some((x) => x.id === v.id));
   main.main = true;
   main.untagged = loose.length;
   return {
     loose: loose.filter((i) => phaseOf(i) !== 'dev'),
-    list: all.map((v) => ({ ...v, issues: v.main ? [...v.tagged, ...loose] : v.tagged }))
+    list: all.map((v) => ({ ...v, here: v.main ? [...v.tagged, ...loose] : v.tagged }))
       // Old versions nothing here belongs to are left out.
-      .filter((v) => v.issues.length || (!v.released && (v.due === null || v.due >= startOfDay(Date.now()))))
+      .filter((v) => v.here.length || (!v.released && (v.due === null || v.due >= startOfDay(Date.now()))))
+      .map((v) => ({ ...v, issues: [...v.here, ...v.outside] }))
       .sort((a, b) => Boolean(b.main) - Boolean(a.main) || (a.due ?? Infinity) - (b.due ?? Infinity)),
   };
 }
@@ -135,7 +167,7 @@ function judge(release, left, pace) {
 
 const dot = (issue) => el('i', { className: 'dot', style: `background:var(--s${stageOf(issue)})` });
 
-function rows(list, since, cardId) {
+function rows(list, since, cardId, elsewhere = false) {
   return el('table', {}, el('tbody', {}, ...list.map((issue) => {
     const from = since.get(issue.key);
     const days = from === undefined || phaseOf(issue) === 'done' ? null : workDaysSince(from);
@@ -154,7 +186,8 @@ function rows(list, since, cardId) {
       el('td', { className: 'c-pick' }, tick),
       el('td', { className: 'c-key' }, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer' }, issue.key), copyLink(issue)),
       el('td', { dir: 'auto' }, issue.summary),
-      el('td', { className: 'c-tag' }, ...(issue.versions?.length ? [] : [el('span', {}, 'not tagged')]),
+      el('td', { className: 'c-tag' }, ...(elsewhere ? [el('span', { className: 'where' }, issue.sprintName ?? 'No sprint')] : []),
+        ...(issue.versions?.length ? [] : [el('span', {}, 'not tagged')]),
         ...(issue.unsaved ? [el('span', {}, issue.unsaved === 'failed' ? 'not saved' : 'saving…')] : [])),
       el('td', { className: 'c-who' }, shortName(issue.assignee)),
       el('td', { className: 'c-at' }, dot(issue), issue.status),
@@ -178,15 +211,24 @@ function card(release, pace, since) {
   const words = [`${counts.done} of ${total} done`,
     ...(counts.qa ? [`${counts.qa} with QA`] : []),
     ...(counts.dev ? [`${counts.dev} with Dev${notStarted ? ` (${notStarted} not started)` : ''}`] : [])].join(' · ');
-  const said = total ? words : 'No issues in this sprint yet';
-  const tagged = release.tagged.length;
-  const from = !release.main ? `Only issues tagged ${release.name}`
+  const said = total ? words : 'No issues yet';
+  const tagged = release.tagged.length + release.outside.length;
+  const from = release.released ? "Only this sprint's issues"
     : release.unnamed ? 'No issue has a fix version yet, so all are counted'
-      : release.untagged ? `${tagged} tagged ${release.name} · ${release.untagged} not tagged yet, counted here` : '';
+      : release.main && release.untagged ? `${tagged} tagged ${release.name} · ${release.untagged} not tagged yet, counted here` : '';
+  const sprint = sprintOnScreen();
+  const beyond = release.outside.length;
+  const where = beyond ? [el('div', { className: 'muted' }, `${release.here.length} in ${sprint?.name} · `,
+    el('span', { className: 'where' }, `${beyond} not in ${sprint?.name}`))] : [];
+  // A sub-task goes wherever its parent goes.
+  const bring = sprint && sprint.state !== 'closed' ? release.outside.filter((i) => !i.subtask && phaseOf(i) !== 'done') : [];
 
-  const unfinished = release.issues.filter((i) => phaseOf(i) !== 'done')
+  const unfinished = release.here.filter((i) => phaseOf(i) !== 'done')
     .sort((a, b) => (since.get(a.key) ?? Infinity) - (since.get(b.key) ?? Infinity));
-  const finished = release.issues.filter((i) => phaseOf(i) === 'done');
+  const finished = release.here.filter((i) => phaseOf(i) === 'done');
+  const others = [...release.outside].sort((a, b) => (phaseOf(a) === 'done') - (phaseOf(b) === 'done'));
+  const moreId = `${release.id}:outside`;
+  const more = toggled.get(moreId) ?? false;
   const doneId = `${release.id}:done`;
   const doneOpen = toggled.get(doneId) ?? false;
   const allId = `${release.id}:all`;
@@ -205,6 +247,7 @@ function card(release, pace, since) {
           el('i', { style: `flex:${counts[key]};background:${tone}`, title: `${name}: ${counts[key]}` }))),
         el('div', { className: 'muted' }, said),
         ...(from && total ? [el('div', { className: 'muted' }, from)] : []),
+        ...where,
         ...(release.main && !release.unnamed && release.untagged ? [el('button', { type: 'button', className: 'link', onclick: () => {
           review(shipped().filter((i) => !i.versions?.length).map((issue) => ({ issue, from: null })), release);
         } }, `Tag all ${release.untagged} as ${release.name}`)] : [])),
@@ -213,6 +256,7 @@ function card(release, pace, since) {
         el('div', { className: 'muted' }, verdict.under))),
     ...(open ? [
       ...(verdict.why ? [el('p', { className: 'muted why' }, verdict.why)] : []),
+      ...(beyond && release.here.length ? [el('h4', {}, `In ${sprint?.name} · ${release.here.length}`)] : []),
       ...(unfinished.length ? [rows(all ? unfinished : unfinished.slice(0, FIRST), since, release.id)] : []),
       ...(unfinished.length > FIRST ? [
         el('button', { type: 'button', className: 'link more', ariaExpanded: String(all), onclick: flip(allId, all) },
@@ -222,6 +266,14 @@ function card(release, pace, since) {
         el('button', { type: 'button', className: 'link more', ariaExpanded: String(doneOpen), onclick: flip(doneId, doneOpen) },
           `${doneOpen ? 'Hide' : 'Show'} ${finished.length} done`),
         ...(doneOpen ? [rows(finished, since, release.id)] : []),
+      ] : []),
+      ...(beyond ? [
+        el('h4', {}, `Not in ${sprint?.name} · ${beyond}`, ...(bring.length ? [
+          el('button', { type: 'button', className: 'link', onclick: () => reviewSprint(bring, sprint) },
+            `Move the ${bring.length} unfinished into ${sprint.name}`)] : [])),
+        rows(more ? others : others.slice(0, FIRST), since, release.id, true),
+        ...(beyond > FIRST ? [el('button', { type: 'button', className: 'link more', ariaExpanded: String(more), onclick: flip(moreId, more) },
+          more ? 'Show fewer' : `Show ${beyond - FIRST} more`)] : []),
       ] : []),
     ] : []));
   if (!release.unnamed && !release.released) dropOn(box, release);
@@ -245,8 +297,33 @@ function dropOn(box, version) {
   };
 }
 
+// The same box as for a release, for bringing issues into the sprint.
+function reviewSprint(list, sprint) {
+  $('send-title').textContent = `Move ${list.length} issue${list.length === 1 ? '' : 's'} into ${sprint.name}`;
+  $('send-status').textContent = 'They go to Pending and are saved to Jira one at a time. Their release stays as it is.';
+  $('send-list').replaceChildren(...list.map((issue) => el('div', { className: 'item' }, el('div', {},
+    el('div', {}, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer' }, issue.key), ' ', el('span', { dir: 'auto' }, issue.summary)),
+    el('div', { className: 'muted' }, `${issue.sprintName ?? 'No sprint'} → ${sprint.name}`)))));
+  $('send-go').disabled = false;
+  $('send-go').textContent = `Move ${list.length}`;
+  $('send-go').onclick = async () => {
+    $('send-go').disabled = true;
+    const to = { to: String(sprint.id), name: sprint.name };
+    const changes = list.map((i) => ({ key: i.key, summary: i.summary, url: i.url, sprint: to }));
+    try {
+      for (let n = 0; n < changes.length; n += 50) await queue(changes.slice(n, n + 50));
+      $('send').close();
+      render();
+    } catch (e) {
+      $('send-go').disabled = false;
+      $('send-status').textContent = `Not saved. ${e.message}`;
+    }
+  };
+  $('send').showModal();
+}
+
 const chosen = () => {
-  const by = new Map(shipped().map((i) => [i.key, i]));
+  const by = new Map([...shipped(), ...outside()].map((i) => [i.key, i]));
   return [...picked].filter(([key]) => by.has(key)).map(([key, from]) => ({ issue: by.get(key), from }));
 };
 
@@ -338,13 +415,15 @@ export function renderRelease() {
   const body = $('release-body');
   const among = shipped();
   readVersions();
-  // What has left the sprint is no longer ticked.
-  const here = new Set(among.map((i) => i.key));
+  readApart();
+  const others = outside();
+  // What is no longer on the page is no longer ticked.
+  const here = new Set([...among, ...others].map((i) => i.key));
   for (const key of picked.keys()) if (!here.has(key)) picked.delete(key);
   // Until the history arrives the pace is unknown, which is not the same as there being none.
   const pace = activity ? sprintPace(new Set(among.map((i) => i.key))) : undefined;
   const since = new Map((activity ?? []).map((a) => [a.key, a.since]));
-  const { list, loose } = releases(among);
+  const { list, loose } = releases(among, others);
   const released = list.filter((v) => v.released);
   body.replaceChildren(
     el('div', { className: 'release-head' },
@@ -352,6 +431,7 @@ export function renderRelease() {
       el('div', { className: 'release-keys muted' },
       ...PHASES.map(([, name, tone]) => el('span', {}, el('i', { style: `background:${tone}` }), name)),
       infoButton('release'))),
+    ...(apart.error ? [el('p', { className: 'muted' }, `Issues outside the sprint could not be read, so releases may be short. ${apart.error}`)] : []),
     ...(known.error ? [el('p', { className: 'muted' }, `The list of versions could not be read. ${known.error}`)] : []),
     ...list.filter((v) => !v.released).map((release) => card(release, pace, since)),
     ...(released.length ? [el('button', { type: 'button', className: 'link show-released', ariaExpanded: String(showReleased), onclick: () => { showReleased = !showReleased; render(); } },
@@ -366,6 +446,6 @@ export function renderRelease() {
           el('a', { className: 'link', href: searchUrl(loose[0]), target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗'),
           copyLink({ key: 'this search', url: searchUrl(loose[0]) }))),
       ...(showLoose ? [rows(loose, since, null)] : []))] : []),
-    el('p', { className: 'muted release-note' }, "Counts and forecasts cover only this sprint's issues, without test cases."),
+    el('p', { className: 'muted release-note' }, "Releases count issues from every sprint; forecasts go by this sprint's pace. Test cases are left out."),
     ...(picked.size ? [bar(list)] : []));
 }

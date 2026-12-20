@@ -21,6 +21,9 @@ button.icon { width: 30px; height: 30px; padding: 0; font-size: 16px; line-heigh
 button.icon:disabled { opacity: .45; cursor: default; }
 /* Where there is room, the left side may then take more than the right, which moves the views a little. */
 @media (min-width: 1400px) { .topbar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); } }
+/* With room to spare, long project and sprint names are shown in full. */
+@media (min-width: 1600px) { .filters select, .titled .filters select { max-width: 260px; } }
+@media (min-width: 1900px) { .filters select, .titled .filters select { max-width: 380px; } }
 /* In the desktop app this row is the title bar too: the window is dragged by it, and the system's buttons sit over its end. */
 .titled main > header { -webkit-app-region: drag; }
 .titled :is(header button, header select, header a, header input, header label, dialog, [popover]) { -webkit-app-region: no-drag; }

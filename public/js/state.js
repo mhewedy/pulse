@@ -16,14 +16,14 @@ let readAt = 0; // and when
 let changes = []; // reassigns and moves, waiting, failed or just saved
 
 // Whether Jira was read before the change was saved, so its answer may not have it yet.
-const ahead = ({ state, savedAt }) => state !== 'saved' || savedAt > readAt;
+const ahead = ({ state, savedAt }, at = readAt) => state !== 'saved' || savedAt > at;
 
 // A change being sent, or waiting to be.
 export const saving = (issue) => issue.unsaved === 'waiting' || issue.unsaved === 'saving';
 
-function apply(issue, change) {
+function apply(issue, change, at = readAt) {
   const { key, from, to, state, moved, sprint, rename, release } = change;
-  if (key !== issue.key || !ahead(change)) return issue;
+  if (key !== issue.key || !ahead(change, at)) return issue;
   // A new title shows at once; one Jira refused keeps its old title and is marked.
   if (rename) return state === 'failed' ? { ...issue, unsaved: state } : { ...issue, summary: rename.to, unsaved: state === 'saved' ? undefined : state };
   if (release) {
@@ -46,8 +46,14 @@ function apply(issue, change) {
 function show() {
   const gone = new Set(changes.filter((c) => c.sprint && c.state !== 'failed' && ahead(c) && c.sprint.to !== $('sprint').value)
     .map((c) => c.key));
-  issues = loaded.filter((i) => !gone.has(i.key) && !gone.has(i.parent)).map((issue) => changes.reduce(apply, issue));
+  issues = loaded.filter((i) => !gone.has(i.key) && !gone.has(i.parent)).map((issue) => changes.reduce((i, c) => apply(i, c), issue));
 }
+
+// Issues read apart from the sprint's, with the changes made since then applied to them too.
+export const withChanges = (list, at) => list.map((issue) => changes.reduce((i, c) => {
+  if (c.key !== i.key || !c.sprint || c.state === 'failed' || !ahead(c, at)) return apply(i, c, at);
+  return { ...i, sprintName: c.sprint.to === 'backlog' ? null : c.sprint.name, unsaved: c.state === 'saved' ? undefined : c.state };
+}, issue));
 
 export const setIssues = (value, at = Date.now()) => { loaded = value; readAt = at; show(); };
 export const setChanges = (value) => { changes = value; show(); };

@@ -1,7 +1,7 @@
 // Which request does what.
 import { HOSTS } from './config.mjs';
 import { cached } from './jira.mjs';
-import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity, loadStats, loadVersions, reading } from './loaders.mjs';
+import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
 import { createIssue, createSprint, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
@@ -39,6 +39,11 @@ export async function handle(req, res) {
     if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
     if (versions && !versions[2]) {
       return json(res, 200, await cached(`${versions[1]} versions`, 300_000, () => loadVersions(versions[1]), { fresh }));
+    }
+    const shipping = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/release-issues$/);
+    if (shipping) {
+      // Named like a sprint's answers, so a change made in Jira drops it too.
+      return json(res, 200, await cached(`${shipping[1]} sprint releases`, 300_000, () => loadReleaseIssues(shipping[1]), { fresh }));
     }
     if (features) return json(res, 200, { data: readSetting(`features ${features[1]}`) });
     const far = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/stats\/progress$/);

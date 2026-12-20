@@ -73,23 +73,49 @@ export async function loadIssues(project, sprintId) {
     );
     all.push(...page.issues);
   } while (all.length < page.total && page.issues.length);
-  return all.map(({ key, fields: f }) => ({
-    key,
-    url: `${connection().url}/browse/${key}`,
-    summary: f.summary,
-    assignee: f.assignee?.displayName ?? 'Unassigned',
-    assigneeId: f.assignee?.name ?? null,
-    assigneeKey: f.assignee?.key ?? null,
-    status: f.status.name,
-    category: f.status.statusCategory?.key,
-    type: f.issuetype.name,
-    subtask: Boolean(f.issuetype.subtask),
-    parent: f.parent?.key ?? null,
-    priority: f.priority?.name ?? '',
-    updated: f.updated,
-    versions: (f.fixVersions ?? []).map(({ id, name, releaseDate, released }) => ({ id, name, releaseDate: releaseDate ?? null, released: Boolean(released) })),
-    subtasks: (f.subtasks ?? []).map(({ fields }) => ({ status: fields.status.name, category: fields.status.statusCategory?.key })),
-  }));
+  return all.map(asIssue);
+}
+
+const asIssue = ({ key, fields: f }) => ({
+  key,
+  url: `${connection().url}/browse/${key}`,
+  summary: f.summary,
+  assignee: f.assignee?.displayName ?? 'Unassigned',
+  assigneeId: f.assignee?.name ?? null,
+  assigneeKey: f.assignee?.key ?? null,
+  status: f.status.name,
+  category: f.status.statusCategory?.key,
+  type: f.issuetype.name,
+  subtask: Boolean(f.issuetype.subtask),
+  parent: f.parent?.key ?? null,
+  priority: f.priority?.name ?? '',
+  updated: f.updated,
+  versions: (f.fixVersions ?? []).map(({ id, name, releaseDate, released }) => ({ id, name, releaseDate: releaseDate ?? null, released: Boolean(released) })),
+  subtasks: (f.subtasks ?? []).map(({ fields }) => ({ status: fields.status.name, category: fields.status.statusCategory?.key })),
+});
+
+// The sprint field is text such as "...Sprint@1a[id=12,state=CLOSED,name=Sprint 12,...]". An issue
+// carried over names several; the one still to be done counts, else the latest.
+function sprintOf(entries) {
+  const all = (entries ?? []).map((e) => (typeof e === 'string'
+    ? { state: e.match(/[\[,]state=(\w+)/)?.[1], name: e.match(/[\[,]name=(.*?)(?=,\w+=|\]$)/)?.[1] }
+    : { state: e.state, name: e.name }));
+  return (all.filter((s) => s.state?.toUpperCase() !== 'CLOSED').at(-1) ?? all.at(-1))?.name ?? null;
+}
+
+// Everything in the versions not yet released, whichever sprint it is in, if any.
+export async function loadReleaseIssues(project) {
+  const fields = await jira('/rest/api/2/field');
+  const sprintField = fields.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint')?.id;
+  const jql = encodeURIComponent(`project = "${project}" AND fixVersion in unreleasedVersions("${project}")`);
+  const all = [];
+  let page;
+  do {
+    page = await jira(`/rest/api/2/search?jql=${jql}&startAt=${all.length}&maxResults=100` +
+      `&fields=summary,assignee,status,issuetype,priority,updated,subtasks,parent,fixVersions${sprintField ? `,${sprintField}` : ''}`);
+    all.push(...page.issues);
+  } while (all.length < page.total && page.issues.length);
+  return all.map((issue) => ({ ...asIssue(issue), sprintName: sprintOf(issue.fields[sprintField]) }));
 }
 
 // The project's versions, the archived ones left out.
