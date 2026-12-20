@@ -241,7 +241,9 @@ function card(release, pace, since) {
           el('span', { className: 'muted' }, open ? '▾' : '▸'), ` ${release.name}`)),
         ...(release.main && !release.unnamed ? [el('div', { className: 'muted' }, 'The sprint release')] : []),
         el('div', { className: 'muted' }, when, ...(release.unnamed || release.released ? [] : [' · ',
-          el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]))),
+          el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]),
+          // Its page in Jira, which lists everything in it.
+          ...(release.url ? [' · ', el('a', { className: 'link', href: release.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗')] : []))),
       el('div', {},
         el('div', { className: 'progress', role: 'img', ariaLabel: said }, ...PHASES.filter(([key]) => counts[key]).map(([key, name, tone]) =>
           el('i', { style: `flex:${counts[key]};background:${tone}`, title: `${name}: ${counts[key]}` }))),

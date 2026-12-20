@@ -121,7 +121,8 @@ export async function loadReleaseIssues(project) {
 // The project's versions, the archived ones left out.
 export async function loadVersions(project) {
   const all = await jira(`/rest/api/2/project/${project}/versions`);
-  return all.filter((v) => !v.archived).map(({ id, name, releaseDate, released }) => ({ id, name, releaseDate: releaseDate ?? null, released: Boolean(released) }));
+  return all.filter((v) => !v.archived).map(({ id, name, releaseDate, released }) => ({ id, name, releaseDate: releaseDate ?? null, released: Boolean(released),
+    url: `${connection().url}/projects/${project}/versions/${id}` }));
 }
 
 export async function loadUser(username) {
