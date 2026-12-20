@@ -76,7 +76,7 @@
 .task p { display: -webkit-box; overflow: hidden; margin: 6px 0; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .task .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .task .line a { white-space: nowrap; font-weight: 600; }
-/* Copy the link: out of the way on a card until it is pointed at or tabbed to. */
+/* Copy the number: out of the way on a card until it is pointed at or tabbed to. */
 .copy { flex: none; padding: 0 4px; border: 0; border-radius: 4px; background: none; font: inherit; font-size: 13px; line-height: 1.2; color: var(--ink-2); cursor: pointer; }
 .copy:hover { color: var(--accent); background: var(--tint); }
 .copy.said { font-size: 11px; color: var(--accent); }

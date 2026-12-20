@@ -79,7 +79,9 @@ function line(field, values, split) {
   const inputs = Array.from({ length: MOST }, () => control(field));
   inputs.forEach((input, n) => { input.value = values[n] ?? values[0] ?? ''; });
   const row = { field, inputs, split, more: false };
-  row.value = (n) => inputs[row.split ? n : 0].value;
+  // One that follows a split answer is split with it.
+  row.apart = () => row.split || Boolean(row.after?.split);
+  row.value = (n) => inputs[row.apart() ? n : 0].value;
   return row;
 }
 
@@ -95,7 +97,7 @@ function tie(rows) {
   for (const row of rows) {
     const [, of, answer] = WHEN.find(([name]) => name.test(row.field.name)) ?? [];
     const first = of && rows.find((r) => r !== row && of.test(r.field.name) && r.field.choices);
-    if (first) Object.assign(row, { after: first, more: false, wanted: (n) => answer.test(first.field.choices.find((c) => c.id === first.value(n))?.name ?? '') });
+    if (first) Object.assign(row, { after: first, more: first.more, wanted: (n) => answer.test(first.field.choices.find((c) => c.id === first.value(n))?.name ?? '') });
   }
 }
 
@@ -144,48 +146,39 @@ async function openChange(release, changes, change, saved, refused) {
   let count = 1;
   let rows = []; // the summary, the content, then Jira's fields
 
-  // What differs sits on top, a coloured column for each Change; what they share sits below.
+  // A field to a row, in its place. Split, it has a box for each Change side by side.
   const draw = () => {
     const [summary, content, ...fields] = rows;
     // One that follows another sits right after it, and is there only once some Change gives that answer.
     const columns = [...Array(count).keys()];
     const following = (row) => fields.filter((r) => r.after === row && columns.some((n) => r.wanted(n)));
     const inOrder = [summary, ...fields.filter((r) => !r.after).flatMap((r) => [r, ...following(r)]), content];
-    const differ = count > 1 ? inOrder.filter((r) => r.split) : [];
     const toggle = (row) => el('button', {
       type: 'button', className: 'link',
       onclick: () => {
+        // Those that follow it take their one value into each box with it.
+        const moved = [row, ...fields.filter((r) => r.after === row && !r.split)];
         row.split = !row.split;
-        if (row.split) for (const input of row.inputs.slice(1)) input.value = row.inputs[0].value;
+        if (row.split) for (const r of moved) for (const input of r.inputs.slice(1)) input.value = r.inputs[0].value;
         draw();
       },
     }, row.split ? 'Merge' : 'Split');
-    const label = (row) => el('span', { className: 'change-label' }, row.field.required ? `${row.field.name} *` : row.field.name);
-    const shared = (row) => el('div', { className: `change-row${row === content || row === summary || row.field.kind === 'textarea' ? ' wide' : ''}` },
-      label(row), row.inputs[0], ...(count > 1 ? [toggle(row)] : []));
-    const remove = (n) => () => {
-      for (const row of rows.filter((r) => r.split)) {
-        const values = row.inputs.map((input) => input.value);
-        values.push(...values.splice(n, 1));
-        row.inputs.forEach((input, at) => { input.value = values[at]; });
-      }
-      count -= 1;
-      draw();
+    const line = (row) => {
+      const boxes = count > 1 && row.apart()
+        ? columns.map((n) => (!row.after || row.wanted(n) ? row.inputs[n] : el('span', {})))
+        : [row.inputs[0]];
+      return el('div', { className: `change-row${boxes.length === 1 ? ' shared' : ''}` },
+        el('span', {}, row.field.required ? `${row.field.name} *` : row.field.name), ...boxes,
+        ...(count > 1 ? [row.after?.split ? el('span', {}) : toggle(row)] : []));
     };
-    const top = differ.length ? [el('div', { className: 'change-differ', style: `--n:${count}` },
-      el('span', {}),
-      ...columns.map((n) => el('div', { className: `change-head c${n + 1}` }, el('b', {}, `Change ${'ABCD'[n]}`),
-        el('button', { type: 'button', ariaLabel: `Remove Change ${'ABCD'[n]}`, title: 'Remove', onclick: remove(n) }, '×'))),
-      el('span', {}),
-      ...differ.flatMap((row, at) => [label(row),
-        ...columns.map((n) => el('div', { className: `change-cell c${n + 1}${at === differ.length - 1 ? ' end' : ''}` }, row.inputs[n])),
-        toggle(row)])),
-    el('h4', {}, `Same for all ${count}`)] : [];
-    const rest = inOrder.filter((r) => !differ.includes(r));
-    body.replaceChildren(...top, el('div', { className: 'change-same' }, ...rest.filter((r) => !r.more).map(shared)));
-    $('change-more-rows').replaceChildren(el('div', { className: 'change-same' }, ...rest.filter((r) => r.more).map(shared)));
-    more.hidden = !rest.some((r) => r.more);
+    const heads = count > 1
+      ? [el('div', { className: 'change-heads' }, el('span', {}), ...columns.map((n) => el('b', {}, `Change ${'ABCD'[n]}`)), el('span', {}))] : [];
+    body.replaceChildren(...heads, ...inOrder.filter((r) => !r.more).map(line));
+    $('change-more-rows').replaceChildren(...inOrder.filter((r) => r.more).map(line));
+    more.hidden = !inOrder.some((r) => r.more);
+    $('change-form').style.setProperty('--n', count);
     $('change-form').classList.toggle('multi', count > 1);
+    $('change-form').classList.toggle('many', count > 2);
     for (const button of counts.querySelectorAll('button')) button.ariaPressed = String(Number(button.dataset.count) === count);
     if (!change) save.textContent = count > 1 ? `Create ${count} changes` : 'Create change';
   };

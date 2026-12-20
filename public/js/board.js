@@ -63,11 +63,11 @@ function face(who, person) {
   return circle;
 }
 
-// One click puts the issue's Jira address on the clipboard, and says so for a moment.
-export function copyLink(issue) {
-  const button = el('button', { type: 'button', className: 'copy', title: 'Copy the Jira link', ariaLabel: `Copy the link to ${issue.key}` }, '⧉');
+// One click puts the issue's number on the clipboard, or the text given instead, and says so for a moment.
+export function copyKey(issue, text = issue.key, name = `Copy ${issue.key}`) {
+  const button = el('button', { type: 'button', className: 'copy', title: name, ariaLabel: name }, '⧉');
   button.onclick = async () => {
-    const ok = await navigator.clipboard.writeText(issue.url).then(() => true, () => false);
+    const ok = await navigator.clipboard.writeText(text).then(() => true, () => false);
     button.textContent = ok ? 'Copied' : 'Not copied';
     button.classList.add('said');
     setTimeout(() => {
@@ -83,7 +83,7 @@ function card(issue, since, showWho) {
   const moving = days !== null && phaseOf(issue) !== 'done';
   const age = !moving || days <= WARM_AFTER ? '' : days > STUCK_AFTER ? ' late' : ' warm';
   const box = el('article', { className: ticked.has(issue.key) ? 'task ticked' : 'task', tabIndex: 0, title: `${issue.key}: ${issue.summary}` },
-    el('div', { className: 'line' }, ...tick(issue), link(issue), copyLink(issue),
+    el('div', { className: 'line' }, ...tick(issue), link(issue), copyKey(issue),
       el('span', { className: `type ${KINDS[issue.type] ?? ''}` }, issue.type),
       ...(URGENT.test(issue.priority) ? [el('span', { className: 'urgent' }, issue.priority)] : [])),
     el('p', { dir: 'auto' }, issue.summary),
@@ -203,7 +203,7 @@ function openCard(issue) {
   const key = link(issue);
   key.title = 'Open in Jira';
   key.append(' ↗');
-  $('card-title').replaceChildren(key, copyLink(issue), ' ',
+  $('card-title').replaceChildren(key, copyKey(issue), ' ',
     el('span', { className: `type ${KINDS[issue.type] ?? ''}` }, issue.type), ' ',
     ...(issue.priority ? [el('span', { className: URGENT.test(issue.priority) ? 'priority urgent' : 'priority' }, issue.priority)] : []));
   // The title can be edited here; a new one is reviewed and queued like the other changes.

@@ -4,7 +4,7 @@ import { $, el, shortName } from './dom.js';
 import { WEEKEND, STUCK_AFTER, ORDER, phaseOf, stageOf, workDaysSince } from './rules.js';
 import { activity, issues, sprints, render, withChanges } from './state.js';
 import { sprintPace, PACE_DAYS } from './trend.js';
-import { copyLink, WARM_AFTER } from './board.js';
+import { copyKey, WARM_AFTER } from './board.js';
 import { get, post, put } from './api.js';
 import { queue } from './pending.js';
 import { changeSection, isChange } from './changes.js';
@@ -186,7 +186,7 @@ function rows(list, since, cardId, elsewhere = false) {
       event.dataTransfer.effectAllowed = 'move';
     } },
       el('td', { className: 'c-pick' }, tick),
-      el('td', { className: 'c-key' }, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer' }, issue.key), copyLink(issue)),
+      el('td', { className: 'c-key' }, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer' }, issue.key), copyKey(issue)),
       el('td', { dir: 'auto' }, issue.summary),
       el('td', { className: 'c-tag' }, ...(elsewhere ? [el('span', { className: 'where' }, issue.sprintName ?? 'No sprint')] : []),
         ...(issue.versions?.length ? [] : [el('span', {}, 'not tagged')]),
@@ -451,7 +451,7 @@ export function renderRelease() {
           el('button', { type: 'button', className: 'link', ariaExpanded: String(showLoose), onclick: () => { showLoose = !showLoose; render(); } },
             showLoose ? 'Hide them' : 'Show them'),
           el('a', { className: 'link', href: searchUrl(loose[0]), target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗'),
-          copyLink({ key: 'this search', url: searchUrl(loose[0]) }))),
+          copyKey(null, searchUrl(loose[0]), 'Copy the link to this search'))),
       ...(showLoose ? [rows(loose, since, null)] : []))] : []),
     el('p', { className: 'muted release-note' }, "Releases count issues from every sprint; forecasts go by this sprint's pace. Test cases are left out."),
     ...(picked.size ? [bar(list)] : []));
