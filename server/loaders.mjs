@@ -1,5 +1,5 @@
 // What the dashboard reads from Jira.
-import { jira } from './jira.mjs';
+import { jira, cached } from './jira.mjs';
 import { connection } from './settings.mjs';
 import { askNew, askFor } from './fields.mjs';
 import { readSetting, writeSetting } from './db.mjs';
@@ -148,11 +148,17 @@ export async function loadReleaseIssues(project) {
 // The page fills these itself; Jira fills the reporter.
 const OURS = new Set(['project', 'issuetype', 'summary', 'description', 'fixVersions', 'reporter']);
 
+// The id of what a field holds, as its list names it: both levels of a two-level one.
+const pickedIn = (had) => {
+  const [one] = [had].flat();
+  return one?.child ? `${one.id}:${one.child.id}` : one?.id;
+};
+
 // What a field starts with: what the last Change had, where that is a choice rather than something written.
 function startWith(ask, had) {
   if (ask.kind === 'objects') return [had].flat().filter((v) => typeof v === 'string').join(', ');
   if (ask.kind !== 'one' && ask.kind !== 'many') return '';
-  const id = [had].flat()[0]?.id;
+  const id = pickedIn(had);
   return ask.choices.some((c) => c.id === id) ? id : '';
 }
 
@@ -254,6 +260,17 @@ export async function loadHistory(keys) {
   }));
 }
 
+// The branch is a plain text field to Jira's API; the list in Jira's own screen is not offered to it.
+// So the ones the project's recent Changes used are offered, newest first.
+async function usedBefore(project, id) {
+  const jql = encodeURIComponent(`project = "${project}" AND cf[${id.replace('customfield_', '')}] is not EMPTY ORDER BY created DESC`);
+  const { data } = await cached(`used ${project} ${id}`, 3_600_000, async () => {
+    const { issues } = await jira(`/rest/api/2/search?jql=${jql}&fields=${id}&maxResults=50`, -6, 120_000);
+    return [...new Set(issues.map((i) => i.fields[id]).filter((v) => typeof v === 'string' && v.trim()))];
+  });
+  return data;
+}
+
 // The moves open to one Change, each with the fields its step shows. Required ones must be filled
 // here or in Jira; the others are offered, and left as they are when nothing is typed.
 export async function loadChangeMoves(key) {
@@ -267,9 +284,13 @@ export async function loadChangeMoves(key) {
   if (picks.size) {
     const { fields } = await jira(`/rest/api/2/issue/${key}?fields=${[...picks].join(',')}`, -6, 120_000);
     for (const ask of moves.flatMap((m) => m.fields)) {
-      const had = ask.choices && [fields[ask.id]].flat()[0]?.id;
+      const had = ask.choices && pickedIn(fields[ask.id]);
       if (ask.required && ask.choices?.some((c) => c.id === had)) ask.value = had;
     }
+  }
+  for (const ask of moves.flatMap((m) => m.fields)) {
+    // Without the list the field can still be typed, so a failure here is not one for the move.
+    if (ask.kind === 'text' && /branch/i.test(ask.name)) ask.suggest = await usedBefore(key.split('-')[0], ask.id).catch(() => []);
   }
   return moves;
 }

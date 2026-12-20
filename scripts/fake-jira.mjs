@@ -119,7 +119,7 @@ const reason = { customfield_1: { required: true, name: 'Reason', schema: { type
 // A Technical-Task goes only to In Progress; others may also go straight to Done.
 // A Change's two ways on from Open, as a deployment pipeline sets them up.
 const deploys = [
-  { id: '11', name: 'Auto Deploy (CDx)', to: { name: 'Build Information' }, fields: { customfield_31: { required: false, name: 'Branch', schema: { type: 'string' } } } },
+  { id: '11', name: 'Auto Deploy (CDx)', to: { name: 'Build Information' }, fields: { customfield_31: { required: false, name: 'Jenkins Branch', schema: { type: 'string' } }, customfield_34: { required: false, name: 'is this a minor change', schema: { type: 'option-with-child' }, allowedValues: [{ id: '41', value: 'Yes', children: [{ id: '43', value: 'No risk' }] }, { id: '42', value: 'No', children: [{ id: '44', value: 'Normal change' }] }] } } },
   { id: '12', name: 'Manual Deploy (VM)', to: { name: 'Awaiting QA' }, fields: {
     customfield_32: { required: true, name: 'Delivery Content', schema: { type: 'option' }, allowedValues: [{ id: '1', value: 'Application' }, { id: '2', value: 'Both' }] },
     customfield_33: { required: false, name: 'Deployment Start', schema: { type: 'datetime' } },
@@ -154,6 +154,9 @@ createServer(async (req, res) => {
       { fieldId: 'customfield_10', name: 'Impacted Tables and Columns', schema: { type: 'string', custom: 'x:textarea' } },
       { fieldId: 'customfield_7', name: 'A table', schema: { type: 'string', custom: 'x:stagil-table-field' } },
     ] });
+  }
+  if (pathname === '/rest/api/2/search' && /cf\[31\] is not EMPTY/.test(new URL(req.url, 'http://localhost').searchParams.get('jql') ?? '')) {
+    return send(200, { total: 3, issues: ['store:store-api:master', 'store:store-web:master', 'store:store-api:master'].map((v) => ({ fields: { customfield_31: v } })) });
   }
   if (pathname === '/rest/api/2/search' && /issuetype = 50/.test(new URL(req.url, 'http://localhost').searchParams.get('jql') ?? '')) {
     const past = (summary) => ({ fields: { summary, fixVersions: [{ id: '30' }], customfield_2: { id: '7' }, customfield_3: { id: '31' }, customfield_4: ['Store (SRV-9)'], customfield_5: '2026-11-01T10:00:00.000+0300' } });

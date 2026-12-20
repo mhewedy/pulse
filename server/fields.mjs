@@ -7,8 +7,11 @@ const LEFT_ALONE = new Set(['summary', 'description', 'assignee']);
 export function askFor(id, field) {
   if (LEFT_ALONE.has(id)) return null;
   if (id === 'timetracking') return { id, name: 'Estimate', kind: 'estimate' };
-  const choices = field.allowedValues?.filter((v) => !v.archived && v.id && (v.name ?? v.value))
-    .map((v) => ({ id: v.id, name: v.name ?? v.value }));
+  // A two-level field ("Yes", then which kind of yes) is one list of the pairs, with an id of "1:2".
+  const choices = field.allowedValues?.filter((v) => !v.archived && !v.disabled && v.id && (v.name ?? v.value))
+    .flatMap((v) => (v.children?.length
+      ? v.children.filter((c) => !c.disabled).map((c) => ({ id: `${v.id}:${c.id}`, name: `${v.value} – ${c.value}` }))
+      : [{ id: v.id, name: v.name ?? v.value }]));
   if (choices?.length) return { id, name: field.name, kind: field.schema?.type === 'array' ? 'many' : 'one', choices };
   const kind = { string: 'text', number: 'number', date: 'date' }[field.schema?.type];
   return kind ? { id, name: field.name, kind } : null;
@@ -32,7 +35,9 @@ export function jiraValue(ask, typed) {
   if (ask.kind === 'estimate') return /^(\d+(\.\d+)?\s*[wdhm]\s*)+$/i.test(text) ? { originalEstimate: text } : undefined;
   if (ask.kind === 'one' || ask.kind === 'many') {
     if (!ask.choices.some((c) => c.id === text)) return undefined;
-    return ask.kind === 'many' ? [{ id: text }] : { id: text };
+    const [id, child] = text.split(':');
+    const value = child ? { id, child: { id: child } } : { id };
+    return ask.kind === 'many' ? [value] : value;
   }
   if (ask.kind === 'datetime') {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text)) return undefined;

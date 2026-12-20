@@ -153,9 +153,23 @@ async function openMove(change) {
   const draw = () => {
     const move = moves.find((m) => m.id === pick.value);
     inputs = (move?.fields ?? []).map((field) => {
-      const input = control(field);
-      input.value = field.value ?? '';
-      return { field, input };
+      if (!field.suggest?.length) {
+        const input = control(field);
+        input.value = field.value ?? '';
+        return { field, input };
+      }
+      // A list of what was used before, which gives way to a box for anything else.
+      const other = '\n';
+      const input = control({ ...field, choices: [...field.suggest.map((v) => ({ id: v, name: v })), { id: other, name: 'Other…' }] });
+      const entry = { field, input };
+      input.onchange = () => {
+        if (input.value !== other) return;
+        entry.input = control(field);
+        input.replaceWith(entry.input);
+        entry.input.focus();
+        ready();
+      };
+      return entry;
     });
     const row = ({ field, input }) => el('div', { className: 'change-row' }, el('span', {}, field.required ? `${field.name} *` : field.name), input);
     const rest = inputs.filter((i) => !i.field.required);
