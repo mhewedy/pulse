@@ -198,7 +198,7 @@ function showAsks(asks) {
     const input = ask.choices
       ? el('select', {}, el('option', { value: '' }, 'Choose…'), ...ask.choices.map((c) => el('option', { value: c.id }, c.name)))
       : el('input', {
-        type: ask.kind === 'number' || ask.kind === 'date' ? ask.kind : 'text',
+        type: ask.kind === 'number' || ask.kind === 'date' ? ask.kind : ask.kind === 'datetime' ? 'datetime-local' : 'text',
         placeholder: ask.kind === 'estimate' ? 'e.g. 2d or 4h' : '',
       });
     extra.set(ask.id, input);

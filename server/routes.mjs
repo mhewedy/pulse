@@ -1,7 +1,7 @@
 // Which request does what.
 import { HOSTS } from './config.mjs';
 import { cached } from './jira.mjs';
-import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, rememberedMoves, reading } from './loaders.mjs';
+import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadChangeMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, rememberedMoves, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
 import { changeForm, createSprint, saveChange, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
@@ -60,6 +60,8 @@ export async function handle(req, res) {
     if (remembered) {
       return json(res, 200, { data: rememberedMoves(remembered[1], searchParams.get('status'), searchParams.getAll('type').slice(0, 20)) });
     }
+    const changeMoves = pathname.match(/^\/api\/change-moves\/([A-Z][A-Z0-9_]*-\d+)$/);
+    if (changeMoves) return json(res, 200, { data: await loadChangeMoves(changeMoves[1]) });
     const moves = pathname.match(/^\/api\/moves\/([A-Z][A-Z0-9_]*-\d+(?:,[A-Z][A-Z0-9_]*-\d+){0,99})$/);
     if (moves) {
       // The status the page believes they are in is part of the key, so a moved issue is read again.

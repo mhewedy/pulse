@@ -202,7 +202,17 @@ function card(release, pace, since) {
   for (const issue of release.issues) counts[phaseOf(issue)]++;
   const total = release.issues.length;
   const left = total - counts.done;
-  const verdict = total ? judge(release, left, pace) : { text: 'Empty', tone: 'none', under: '' };
+  // A release goes out through its Changes, so it is not done until they are closed.
+  const changes = release.unnamed || release.released || apart.project !== $('project').value ? null
+    : withChanges(apart.list, apart.read).filter((i) => isChange(i) && i.versions.some((v) => v.id === release.id));
+  const unclosed = changes?.filter((c) => c.category !== 'done').length;
+  const unmade = changes && !changes.length && apart.list.some(isChange);
+  let verdict = total ? judge(release, left, pace) : { text: 'Empty', tone: 'none', under: '' };
+  if (total && !left && (unclosed || unmade)) {
+    const late = release.due !== null && release.due < startOfDay(Date.now());
+    verdict = { text: late ? '⚠ Overdue' : 'Tasks done', tone: late ? 'late' : 'none',
+      under: unmade ? 'No Change yet' : `${unclosed} ${unclosed === 1 ? 'Change' : 'Changes'} not closed` };
+  }
   const open = toggled.get(release.id) ?? Boolean(release.main);
   const flip = (id, was) => () => { toggled.set(id, !was); render(); };
 
@@ -240,7 +250,10 @@ function card(release, pace, since) {
     el('div', { className: 'release-top' },
       el('div', {},
         el('h3', {}, el('button', { type: 'button', ariaExpanded: String(open), onclick: flip(release.id, open) },
-          el('span', { className: 'muted' }, open ? '▾' : '▸'), ` ${release.name}`)),
+          el('span', { className: 'muted' }, open ? '▾' : '▸'), ` ${release.name}`),
+          // The version's own status in Jira.
+          ...(release.unnamed ? [] : [el('span', { className: `version-state${release.released ? ' ok' : ''}`, title: 'Status of this version in Jira' },
+            release.released ? 'Released' : 'Unreleased')])),
         ...(release.main && !release.unnamed ? [el('div', { className: 'muted' }, 'The sprint release')] : []),
         el('div', { className: 'muted' }, when, ...(release.unnamed || release.released ? [] : [' · ',
           el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]),
@@ -260,9 +273,7 @@ function card(release, pace, since) {
         el('div', { className: 'muted' }, verdict.under))),
     ...(open ? [
       ...(verdict.why ? [el('p', { className: 'muted why' }, verdict.why)] : []),
-      ...(release.unnamed || release.released || apart.project !== $('project').value ? [] : changeSection(release,
-        apart.list.filter((i) => isChange(i) && i.versions.some((v) => v.id === release.id)),
-        () => { forgetVersions(); render(); })),
+      ...(changes ? changeSection(release, changes, () => { forgetVersions(); render(); }) : []),
       ...(beyond && release.here.length ? [el('h4', {}, `In ${sprint?.name} · ${release.here.length}`)] : []),
       ...(unfinished.length ? [rows(all ? unfinished : unfinished.slice(0, FIRST), since, release.id)] : []),
       ...(unfinished.length > FIRST ? [

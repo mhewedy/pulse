@@ -1,5 +1,5 @@
 /* The Release tab: one card per fix version. */
-#release-body { display: grid; gap: 14px; max-width: 1180px; margin: 0 auto; }
+#release-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 1500px; margin: 0 auto; }
 .release-keys { display: flex; gap: 16px; justify-content: flex-end; align-items: center; font-size: 12px; }
 .release-keys i:not(.info) { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; }
 .release-top { display: grid; grid-template-columns: 230px minmax(0, 1fr) 250px; gap: 24px; align-items: center; font-size: 13px; }
@@ -7,6 +7,8 @@
 .release h3 { margin: 0; font-size: 17px; }
 .release h3 button { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; }
 .release .progress { display: flex; gap: 2px; height: 12px; margin: 0 0 6px; border-radius: 6px; overflow: hidden; background: var(--line); }
+.version-state { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; vertical-align: 2px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.version-state.ok { color: #0a6b0a; background: #e6f4e6; }
 .release-verdict { text-align: right; }
 .verdict { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; --tone: var(--ink-2); background: color-mix(in srgb, var(--tone) 13%, var(--surface)); color: color-mix(in srgb, var(--tone) 75%, var(--ink)); }
 .verdict.ok { --tone: var(--s4); }
@@ -49,19 +51,38 @@
 .release .where { display: inline-block; padding: 1px 9px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--surface)); border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
 
 /* A release's Changes stand apart from its tasks. */
-.release .changes { margin-top: 14px; padding: 10px 14px; border: 2px solid var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
-.changes-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.changes .badge { padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--surface); background: var(--accent); }
-.changes button.primary { font-weight: 600; color: var(--surface); background: var(--accent); border-color: var(--accent); }
-.release .changes table { margin-top: 8px; border-collapse: separate; border-spacing: 0 5px; }
-.release .changes td { padding: 8px 10px; border: 0; background: var(--surface); text-align: left; }
-.release .changes td:first-child { border-left: 4px solid var(--accent); border-radius: 8px 0 0 8px; white-space: nowrap; }
-.release .changes td:last-child { border-radius: 0 8px 8px 0; }
+.release .changes { margin-top: 14px; }
+.changes-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 13px; }
+.changes .count { padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.changes .add { margin-left: auto; padding: 6px 12px; border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--surface)); border-radius: 8px; font: inherit; font-weight: 600; color: var(--accent); background: var(--surface); cursor: pointer; }
+.changes-list { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+.release .changes table { margin: 0; border-collapse: collapse; }
+.release .changes td { padding: 10px 12px; border: 0; text-align: left; }
+.release .changes tr + tr td { border-top: 1px solid var(--line); }
+/* The name takes the spare width; the rest stay on one line rather than a letter to a line. */
+.release .changes td:not(.c-name) { white-space: nowrap; }
 .release .changes td.c-name { width: 100%; font-weight: 600; }
-.release .changes td button.plain { width: auto; min-width: 0; padding: 4px 12px; border: 1px solid var(--line); font-size: 13px; }
-.changes .state { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--plane); }
+.release .changes td.c-dot { padding-right: 0; }
+.c-dot span { display: block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+/* Orange, yellow and green already mean Dev, QA and Done. */
+.c1 { --c: #2f5fb3; }
+.c2 { --c: #0f7b7b; }
+.c3 { --c: #7a4bb5; }
+.c4 { --c: #b0406e; }
+.changes .state { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .changes .state.ok { color: #0a6b0a; background: #e6f4e6; }
-.changes .state.fresh { color: #8a5a00; background: #fdf1d6; }
+.changes .state.bad { color: var(--alert); background: color-mix(in srgb, var(--alert) 12%, var(--surface)); }
+.c-build > * + * { margin-left: 8px; }
+.changes button.state { border: 0; font-family: inherit; line-height: inherit; cursor: pointer; }
+.changes button.state:disabled { cursor: default; opacity: .7; }
+#change-move { width: min(620px, 96vw); }
+#change-move .change-row { grid-template-columns: 170px minmax(0, 1fr); }
+#move-pick-row[hidden] { display: none; }
+#move-pick-row > span { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+#move-warn { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--alert); border-radius: 6px; background: var(--plane); font-size: 13px; }
+#move-status:empty { display: none; }
+.changes .edit { padding: 4px 6px; border: 0; font: inherit; font-size: 13px; color: var(--ink-2); background: none; cursor: pointer; }
+.changes .edit:hover { color: var(--accent); }
 #change-form { width: min(920px, 96vw); }
 #change-form.many { width: min(1180px, 96vw); }
 #change-form p { margin: 0 0 8px; }

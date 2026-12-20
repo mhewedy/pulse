@@ -1,6 +1,6 @@
 // The Changes of a release: issues of the type "Change" in its fix version. The version is the whole
 // link: the tasks in a Change are those that have the same one.
-import { $, el } from './dom.js';
+import { $, el, shortName } from './dom.js';
 import { plural, many, askFeatures, hideFeatures } from './summary.js';
 import { get, put } from './api.js';
 import { queue, creating, onReopen } from './pending.js';
@@ -44,20 +44,42 @@ onReopen((item) => {
 export function changeSection(release, changes, saved) {
   drawn.set(release.id, [release, changes, saved]);
   const coming = creating('change').filter((i) => i.create.project === $('project').value && i.create.versionId === release.id);
-  const state = (name) => (/done|closed|approved|implemented/i.test(name) ? 'ok' : /open|new|to do/i.test(name) ? 'fresh' : '');
+  const done = (name) => /done|closed|approved|implemented/i.test(name);
+  const built = (name) => (/done|success|passed/i.test(name) ? ' ok' : /fail|error|abort/i.test(name) ? ' bad' : '');
+  const pipeline = ({ builds = [], buildStatus }) => [
+    ...builds.map((b) => (b.url ? el('a', { href: b.url, target: '_blank', rel: 'noopener noreferrer', title: b.url }, `Build #${b.id} ↗`) : el('span', {}, `Build ${b.id}`))),
+    ...(buildStatus ? [el('span', { className: `state${built(buildStatus)}` }, buildStatus)] : []),
+  ];
+  // The status is the way to move it on. A move on its way shows where it is going.
+  const statusOf = (change) => {
+    const bad = change.unsaved === 'failed';
+    return el('button', {
+      type: 'button', className: `state${bad ? ' bad' : done(change.status) ? ' ok' : ''}`,
+      disabled: change.unsaved === 'waiting' || change.unsaved === 'saving',
+      title: bad ? 'Not moved. See Pending.' : change.unsaved ? 'Being saved' : 'Change status',
+      onclick: () => openMove(change),
+    }, change.unsaved && !bad ? `${change.status}…` : `${change.status} ▾`);
+  };
+  // A colour apiece, only to tell the Changes apart.
+  const dot = (at) => el('td', { className: 'c-dot' }, el('span', { className: `c${at % 4 + 1}` }));
   return [el('div', { className: 'changes' },
     el('div', { className: 'changes-head' },
-      el('span', { className: 'badge' }, changes.length ? `CHANGES · ${changes.length}` : coming.length ? 'CHANGES' : 'CHANGES · NONE YET'),
-      el('button', { type: 'button', className: 'plain primary', onclick: () => openChange(release, changes, null, saved) }, '+ Add change')),
-    ...(changes.length || coming.length ? [el('table', {}, el('tbody', {}, ...changes.map((change) => el('tr', {},
-      el('td', { className: 'c-key' }, link(change)),
+      el('b', {}, 'Changes'),
+      el('span', { className: 'count' }, changes.length ? String(changes.length) : coming.length ? '…' : 'none yet'),
+      el('button', { type: 'button', className: 'add', onclick: () => openChange(release, changes, null, saved) }, '+ Add change')),
+    ...(changes.length || coming.length ? [el('div', { className: 'changes-list' }, el('table', {}, el('tbody', {}, ...changes.map((change, at) => el('tr', {},
+      dot(at),
       el('td', { className: 'c-name', dir: 'auto' }, change.summary),
-      el('td', { className: 'c-at' }, el('span', { className: `state ${state(change.status)}` }, change.status)),
-      el('td', { className: 'c-tag' }, el('button', { type: 'button', className: 'plain', onclick: () => openChange(release, changes, change, saved) }, 'Edit')))),
-    ...coming.map((item) => el('tr', { className: 'ghost' },
-      el('td', { className: 'c-key' }, 'new'),
+      el('td', { className: 'c-key' }, link(change)),
+      el('td', { className: 'c-rfc muted' }, change.rfc ? `RFC ${change.rfc}` : ''),
+      el('td', { className: 'c-build' }, ...pipeline(change)),
+      el('td', { className: 'c-who', title: change.assignee }, shortName(change.assignee)),
+      el('td', { className: 'c-at' }, statusOf(change)),
+      el('td', { className: 'c-tag' }, el('button', { type: 'button', className: 'edit', onclick: () => openChange(release, changes, change, saved) }, 'Edit')))),
+    ...coming.map((item, at) => el('tr', { className: 'ghost' },
+      dot(changes.length + at),
       el('td', { className: 'c-name', dir: 'auto' }, item.summary),
-      el('td', { colSpan: 2 }, item.state === 'failed' ? 'Not created. See Pending.' : 'Creating…')))))] : []))];
+      el('td', { colSpan: 6 }, item.state === 'failed' ? 'Not created. See Pending.' : 'Creating…'))))))] : []))];
 }
 
 function control(field) {
@@ -100,6 +122,75 @@ function tie(rows) {
     if (first) Object.assign(row, { after: first, more: first.more, wanted: (n) => answer.test(first.field.choices.find((c) => c.id === first.value(n))?.name ?? '') });
   }
 }
+
+let moving = 0;
+
+// Moves a Change to its next status, asking for what that step shows.
+async function openMove(change) {
+  const request = ++moving;
+  const pick = $('move-pick');
+  const save = $('move-save');
+  const status = $('move-status');
+  $('move-title').textContent = `${change.key} · ${change.status}`;
+  $('move-about').textContent = change.summary;
+  $('move-rows').replaceChildren();
+  $('move-pick-row').hidden = $('move-warn').hidden = true;
+  save.textContent = 'Move';
+  save.disabled = true;
+  status.textContent = 'Reading the moves Jira allows…';
+  $('change-move').showModal();
+  let moves;
+  try {
+    ({ data: moves } = await get(`/api/change-moves/${change.key}`));
+  } catch (e) {
+    if (request === moving) status.textContent = `The moves could not be read. ${e.message}`;
+    return;
+  }
+  if (request !== moving) return;
+  if (!moves.length) return void (status.textContent = 'Jira allows no move from here.');
+
+  let inputs = [];
+  const draw = () => {
+    const move = moves.find((m) => m.id === pick.value);
+    inputs = (move?.fields ?? []).map((field) => {
+      const input = control(field);
+      input.value = field.value ?? '';
+      return { field, input };
+    });
+    const row = ({ field, input }) => el('div', { className: 'change-row' }, el('span', {}, field.required ? `${field.name} *` : field.name), input);
+    const rest = inputs.filter((i) => !i.field.required);
+    $('move-rows').replaceChildren(...inputs.filter((i) => i.field.required).map(row),
+      ...(rest.length ? [el('p', { className: 'muted' }, 'Optional. What is left blank stays as it is.'), ...rest.map(row)] : []));
+    $('move-warn').hidden = !/deploy/i.test(move?.name ?? '');
+    status.textContent = move?.inJira ? 'This move needs details that can only be filled in Jira.' : '';
+    save.textContent = move ? `Move to ${move.to}` : 'Move';
+    ready();
+  };
+  const ready = () => {
+    const move = moves.find((m) => m.id === pick.value);
+    save.disabled = !move || move.inJira || inputs.some((i) => i.field.required && !i.input.value.trim());
+  };
+  // Nothing is picked to start with: a move may start a deployment.
+  pick.replaceChildren(el('option', { value: '' }, 'Choose…'), ...moves.map((m) => el('option', { value: m.id }, `${m.name} → ${m.to}`)));
+  $('move-pick-row').hidden = false;
+  pick.onchange = draw;
+  $('move-rows').oninput = ready;
+  status.textContent = '';
+  save.onclick = async () => {
+    const move = moves.find((m) => m.id === pick.value);
+    save.disabled = true;
+    const at = { who: change.assignee, id: change.assigneeId, status: change.status };
+    const extra = Object.fromEntries(inputs.filter((i) => i.input.value.trim()).map((i) => [i.field.id, i.input.value]));
+    try {
+      await queue([{ key: change.key, summary: change.summary, url: change.url, from: at, to: { ...at, status: move.to }, move: { id: move.id, extra } }]);
+      $('change-move').close();
+    } catch (e) {
+      save.disabled = false;
+      status.textContent = `Nothing was saved. ${e.message}`;
+    }
+  };
+}
+$('move-cancel').onclick = () => $('change-move').close();
 
 let opened = 0;
 

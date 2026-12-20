@@ -1,7 +1,7 @@
 // What the dashboard reads from Jira.
 import { jira } from './jira.mjs';
 import { connection } from './settings.mjs';
-import { askNew } from './fields.mjs';
+import { askNew, askFor } from './fields.mjs';
 import { readSetting, writeSetting } from './db.mjs';
 
 export async function loadProjects() {
@@ -105,23 +105,43 @@ function sprintOf(entries) {
   return (all.filter((s) => s.state?.toUpperCase() !== 'CLOSED').at(-1) ?? all.at(-1))?.name ?? null;
 }
 
+// What Jira or the pipeline writes onto a Change, found by field name. A field an installation
+// does not have is simply not shown.
+const ON_CHANGE = { rfc: /^rfc (no\.?|number)$/i, number: /^change number$/i, build: /^build id$/i, buildStatus: /^build status$/i };
+
+const textOf = (value) => [value].flat().map((v) => v?.value ?? v?.name ?? v ?? '').join(', ').trim();
+
+function changeFacts(issue, ids) {
+  const has = (name) => textOf(issue.fields[ids[name]]);
+  // The builds arrive as wiki links, "[82|https://...]"; anything else is shown as it is.
+  const links = [...has('build').matchAll(/\[([^|\]]*)\|(https?:\/\/[^\]\s]+)\]/g)].map(([, id, url]) => ({ id, url }));
+  return {
+    description: issue.fields.description ?? '',
+    rfc: has('rfc') || has('number'),
+    builds: links.length || !has('build') ? links : [{ id: has('build'), url: null }],
+    buildStatus: has('buildStatus'),
+  };
+}
+
 // Everything in the versions not yet released, whichever sprint it is in, if any.
 export async function loadReleaseIssues(project) {
   const fields = await jira('/rest/api/2/field');
   const sprintField = fields.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint')?.id;
+  const ids = Object.fromEntries(Object.entries(ON_CHANGE).map(([name, like]) => [name, fields.find((f) => like.test(f.name))?.id]));
+  const extra = [sprintField, ...Object.values(ids)].filter(Boolean).map((id) => `,${id}`).join('');
   const jql = encodeURIComponent(`project = "${project}" AND fixVersion in unreleasedVersions("${project}")`);
   const all = [];
   let page;
   do {
     page = await jira(`/rest/api/2/search?jql=${jql}&startAt=${all.length}&maxResults=100` +
-      `&fields=summary,description,assignee,status,issuetype,priority,updated,subtasks,parent,fixVersions${sprintField ? `,${sprintField}` : ''}`);
+      `&fields=summary,description,assignee,status,issuetype,priority,updated,subtasks,parent,fixVersions${extra}`);
     all.push(...page.issues);
   } while (all.length < page.total && page.issues.length);
   return all.map((issue) => ({
     ...asIssue(issue),
     sprintName: sprintOf(issue.fields[sprintField]),
-    // Only a Change's text is used, and the others' would only make the answer bigger.
-    ...(/^change( request)?$/i.test(issue.fields.issuetype.name) ? { description: issue.fields.description ?? '' } : {}),
+    // Only a Change's text and facts are used, and the others' would only make the answer bigger.
+    ...(/^change( request)?$/i.test(issue.fields.issuetype.name) ? changeFacts(issue, ids) : {}),
   }));
 }
 
@@ -232,6 +252,26 @@ export async function loadHistory(keys) {
       assignedAt: assignments[0]?.at ?? null,
     }];
   }));
+}
+
+// The moves open to one Change, each with the fields its step shows. Required ones must be filled
+// here or in Jira; the others are offered, and left as they are when nothing is typed.
+export async function loadChangeMoves(key) {
+  const { transitions } = await jira(`/rest/api/2/issue/${key}/transitions?expand=transitions.fields`, -6, 120_000);
+  const moves = transitions.map(({ id, name, to, fields = {} }) => {
+    const all = Object.entries(fields).map(([field, f]) => ({ ask: askNew(field, f) ?? askFor(field, f), required: Boolean(f.required && !f.hasDefaultValue) }));
+    return { id, name, to: to.name, inJira: all.some((a) => a.required && !a.ask), fields: all.filter((a) => a.ask).map((a) => ({ ...a.ask, required: a.required })) };
+  });
+  // A choice the Change already has starts picked, so a required one is not asked for twice.
+  const picks = new Set(moves.flatMap((m) => m.fields.filter((f) => f.choices).map((f) => f.id)));
+  if (picks.size) {
+    const { fields } = await jira(`/rest/api/2/issue/${key}?fields=${[...picks].join(',')}`, -6, 120_000);
+    for (const ask of moves.flatMap((m) => m.fields)) {
+      const had = ask.choices && [fields[ask.id]].flat()[0]?.id;
+      if (ask.required && ask.choices?.some((c) => c.id === had)) ask.value = had;
+    }
+  }
+  return moves;
 }
 
 // The status moves Jira offers. A move with a required field has to be made in Jira itself, except

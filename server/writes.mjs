@@ -2,7 +2,7 @@
 import { jira, write, whoIs, cached, forgetIssues, forgetAll, forgetOne } from './jira.mjs';
 import { connection, saveConnection } from './settings.mjs';
 import { movesFrom, sprintBoard, loadChangeForm } from './loaders.mjs';
-import { askFor, jiraValue, wanted } from './fields.mjs';
+import { askFor, askNew, jiraValue, wanted } from './fields.mjs';
 import { ROLES, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from './db.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
 
@@ -79,7 +79,7 @@ export async function moveStatus(key, { from, to, id, resolution, fixVersion, ex
   // Values asked for after an earlier refusal. Only fields on this move's screen are taken.
   const given = {};
   for (const [field, typed] of Object.entries(extra ?? {})) {
-    const ask = Object.hasOwn(screen, field) ? askFor(field, screen[field]) : null;
+    const ask = Object.hasOwn(screen, field) ? askNew(field, screen[field]) ?? askFor(field, screen[field]) : null;
     const value = ask ? jiraValue(ask, typed) : undefined;
     if (value === undefined) stop(`That is not a valid ${ask?.name ?? field}. Nothing was changed.`, { ask: ask ? [ask] : [] });
     given[field] = value;

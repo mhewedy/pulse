@@ -117,7 +117,15 @@ const start = { id: '2', name: 'Start', to: { name: 'In Progress' }, fields: {} 
 const close = { id: '3', name: 'Close', to: { name: 'Done' }, fields: {} };
 const reason = { customfield_1: { required: true, name: 'Reason', schema: { type: 'string' } } };
 // A Technical-Task goes only to In Progress; others may also go straight to Done.
-const movesFor = (issue) => (issue.fields.issuetype.name === 'Technical-Task' ? [start] : issue.key === 'ORB-3' ? [close] : [start, close]);
+// A Change's two ways on from Open, as a deployment pipeline sets them up.
+const deploys = [
+  { id: '11', name: 'Auto Deploy (CDx)', to: { name: 'Build Information' }, fields: { customfield_31: { required: false, name: 'Branch', schema: { type: 'string' } } } },
+  { id: '12', name: 'Manual Deploy (VM)', to: { name: 'Awaiting QA' }, fields: {
+    customfield_32: { required: true, name: 'Delivery Content', schema: { type: 'option' }, allowedValues: [{ id: '1', value: 'Application' }, { id: '2', value: 'Both' }] },
+    customfield_33: { required: false, name: 'Deployment Start', schema: { type: 'datetime' } },
+  } },
+];
+const movesFor = (issue) => (issue.fields.issuetype.name === 'Change' ? (issue.fields.status.name === 'Open' ? deploys : [close]) : issue.fields.issuetype.name === 'Technical-Task' ? [start] : issue.key === 'ORB-3' ? [close] : [start, close]);
 let limited = false;
 const created = []; // sprints made while running
 
@@ -159,6 +167,10 @@ createServer(async (req, res) => {
     const made = add(body.fields.summary, 'Change', 'Open', null);
     made.fields.description = body.fields.description;
     console.log('CHANGE', JSON.stringify(body.fields));
+    // As after a deployment; a Frontend one has not had it yet.
+    if (!body.fields.summary.includes('Frontend')) {
+      Object.assign(made.fields, { customfield_90: '33700001', customfield_91: '[82|https://ci.example.com/job/store-api/82]', customfield_92: 'Done' });
+    }
     made.fields.fixVersions = body.fields.fixVersions.map(({ id }) => versions.find((v) => v.id === id));
     return send(201, { key: made.key });
   }
@@ -195,7 +207,9 @@ createServer(async (req, res) => {
       return send(200, { ...one, transitions });
     }
     if (req.method === 'POST') {
-      one.fields.status.name = body.transition.id === start.id ? 'In Progress' : 'Done';
+      console.log('MOVE', one.key, JSON.stringify(body));
+      if (body.transition.id === close.id) one.fields.status.statusCategory = { key: 'done' };
+      one.fields.status.name = deploys.find((d) => d.id === body.transition.id)?.to.name ?? (body.transition.id === start.id ? 'In Progress' : 'Done');
       return send(204);
     }
     if (req.method === 'PUT' && !pathname.endsWith('/assignee') && body?.fields?.summary) {
@@ -223,7 +237,8 @@ createServer(async (req, res) => {
   const held = issues.filter((i) => inSprint.has(i.key));
   if (pathname === '/rest/api/2/myself') return send(200, alex);
   if (pathname === '/rest/api/2/project') return send(200, [{ key: 'ORB', name: 'Orbit Store' }]);
-  if (pathname === '/rest/api/2/field') return send(200, [{ id: SPRINT_FIELD, name: 'Sprint', custom: true, schema: { type: 'array', custom: 'com.pyxis.greenhopper.jira:gh-sprint' } }]);
+  if (pathname === '/rest/api/2/field') return send(200, [{ id: SPRINT_FIELD, name: 'Sprint', custom: true, schema: { type: 'array', custom: 'com.pyxis.greenhopper.jira:gh-sprint' } },
+    { id: 'customfield_90', name: 'Change number' }, { id: 'customfield_91', name: 'Build ID' }, { id: 'customfield_92', name: 'Build Status' }]);
   if (pathname.endsWith('/role')) return send(403, {});
   if (req.method === 'POST' && pathname === '/rest/agile/1.0/sprint') {
     // As for someone who may not manage sprints.
