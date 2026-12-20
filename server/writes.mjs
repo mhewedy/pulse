@@ -1,7 +1,7 @@
 // Requests that change something: a new issue, an assignee, status or sprint in Jira, or the local database.
-import { jira, write, whoIs, forgetIssues, forgetAll } from './jira.mjs';
+import { jira, write, whoIs, forgetIssues, forgetAll, forgetOne } from './jira.mjs';
 import { connection, saveConnection } from './settings.mjs';
-import { movesFrom } from './loaders.mjs';
+import { movesFrom, sprintBoard } from './loaders.mjs';
 import { askFor, jiraValue, wanted } from './fields.mjs';
 import { ROLES, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from './db.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
@@ -171,6 +171,36 @@ export async function saveVersion(req, res, project, id) {
   console.log(`${id ? 'Changed' : 'Created'} version ${name}`);
   forgetIssues();
   json(res, 200, { id: saved.id });
+}
+
+// The day as Jira wants a moment: nine in the morning here, with this machine's offset.
+function moment(day) {
+  const minutes = -new Date(`${day}T09:00:00`).getTimezoneOffset();
+  const two = (n) => String(Math.floor(n)).padStart(2, '0');
+  return `${day}T09:00:00.000${minutes < 0 ? '-' : '+'}${two(Math.abs(minutes) / 60)}:${two(Math.abs(minutes) % 60)}`;
+}
+
+// A new sprint, not started. Jira asks for the right to manage sprints, and says so.
+export async function createSprint(req, res, project) {
+  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
+  const body = await readJson(req).catch(() => null);
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const goal = typeof body?.goal === 'string' ? body.goal.trim().slice(0, 1000) : '';
+  const day = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+  if (!name || name.length > 30) return json(res, 400, { error: 'Enter a name of up to 30 characters.' });
+  if (!day(body.start) || !day(body.end) || body.end <= body.start) {
+    return json(res, 400, { error: 'Enter a start date and a later end date.' });
+  }
+  const board = await sprintBoard(project);
+  if (!board) return json(res, 400, { error: 'This project has no scrum board.' });
+  const reply = await write('POST', '/rest/agile/1.0/sprint', {
+    name, originBoardId: board, startDate: moment(body.start), endDate: moment(body.end), ...(goal ? { goal } : {}),
+  });
+  if (!reply.ok) return refused(res, reply);
+  const { id, state = 'future', startDate, endDate } = await reply.json();
+  console.log(`Created sprint ${name}`);
+  forgetOne(`${project} sprints`);
+  json(res, 200, { sprint: { id, name, state, startDate, endDate } });
 }
 
 // A new issue on the sprint, for one person, moved to the status of the column it was asked in.

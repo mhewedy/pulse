@@ -15,6 +15,7 @@ import { initSetup } from './setup.js';
 import { initInfo } from './info.js';
 import { busy, startPending, renderPending } from './pending.js';
 import { param, setParams } from './url.js';
+import { openSprintForm, sprintOptions, NEW_SPRINT } from './sprint.js';
 
 initInfo();
 
@@ -270,8 +271,7 @@ async function loadSprints() {
       ?? data.find((s) => /current/i.test(s.name) && s.state !== 'closed')
       ?? data.find((s) => s.state === 'active')
       ?? data.at(-1);
-    $('sprint').replaceChildren(...data.map((s) =>
-      el('option', { value: s.id, selected: s === chosen }, s.state === 'future' ? s.name : `${s.name} (${s.state})`)));
+    $('sprint').replaceChildren(...sprintOptions(data, chosen));
     $('sprint').disabled = false;
     setSprints(data);
     renderProject();
@@ -316,12 +316,18 @@ $('project').onchange = () => {
   showDates();
 };
 $('sprint').onchange = () => {
+  // "New sprint" is not a sprint to show: the picker stays where it was.
+  if ($('sprint').value === NEW_SPRINT) {
+    $('sprint').value = param('sprint');
+    return openSprintForm();
+  }
   remember(`sprint.${$('project').value}`, $('sprint').value);
   setParams({ sprint: $('sprint').value });
   showDates();
   clearView();
   load();
 };
+$('new-sprint').onclick = () => openSprintForm();
 $('close').onclick = () => { setSelection(null); render(); };
 // Held off while Refresh is reading, so an older cached answer cannot take its place.
 let refreshing = false;

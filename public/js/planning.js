@@ -3,6 +3,7 @@
 import { $, el } from './dom.js';
 import { issues, sprints, render } from './state.js';
 import { queue } from './pending.js';
+import { openSprintForm, NEW_SPRINT } from './sprint.js';
 
 // The server takes this many changes at a time.
 const MOST = 50;
@@ -42,9 +43,17 @@ export function renderPlanning(shown) {
   const to = $('pick-to');
   const before = to.value;
   const others = sprints.filter((s) => s.state !== 'closed' && String(s.id) !== $('sprint').value);
-  to.replaceChildren(...others.map((s) => el('option', { value: s.id }, s.name)), el('option', { value: 'backlog' }, 'Backlog'));
+  to.replaceChildren(...others.map((s) => el('option', { value: s.id }, s.name)), el('option', { value: 'backlog' }, 'Backlog'),
+    el('option', { value: NEW_SPRINT }, '+ New sprint…'));
   to.value = [...to.options].some((o) => o.value === before) ? before
     : String(others.find((s) => /next/i.test(s.name))?.id ?? others[0]?.id ?? 'backlog');
+  let chosenBefore = to.value;
+  to.onchange = () => {
+    if (to.value !== NEW_SPRINT) return void (chosenBefore = to.value);
+    to.value = chosenBefore;
+    // The ticked issues are what is being moved, so the others are not offered.
+    openSprintForm({ carry: false, then: (made) => { render(); to.value = String(made.id); } });
+  };
 }
 
 function openSend() {

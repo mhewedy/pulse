@@ -4,7 +4,7 @@ import { cached } from './jira.mjs';
 import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity, loadStats, loadVersions, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
-import { createIssue, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
+import { createIssue, createSprint, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
 import { handlePending } from './queue.mjs';
 import { connectionStatus } from './settings.mjs';
 import { serveFile, version } from './files.mjs';
@@ -32,6 +32,8 @@ export async function handle(req, res) {
     if (features && req.method === 'PUT') return await putFeatures(req, res, features[1]);
     const add = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/sprint\/(\d{1,10})\/issue$/);
     if (req.method === 'POST' && add) return await createIssue(req, res, add[1], add[2]);
+    const planned = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/sprints$/);
+    if (req.method === 'POST' && planned) return await createSprint(req, res, planned[1]);
     const versions = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/versions(?:\/(\d{1,15}))?$/);
     if (versions && req.method === (versions[2] ? 'PUT' : 'POST')) return await saveVersion(req, res, versions[1], versions[2]);
     if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });

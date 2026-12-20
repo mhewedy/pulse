@@ -47,6 +47,20 @@ export async function loadSprints(project) {
   return [...sprints.values()].sort((a, b) => a.id - b.id);
 }
 
+// Where a new sprint goes: the board of the latest one, or the project's first scrum board.
+export async function sprintBoard(project) {
+  const boards = await pages(`/rest/agile/1.0/board?type=scrum&projectKeyOrId=${project}`);
+  if (boards.length < 2) return boards[0]?.id;
+  const ours = new Set(boards.map((b) => b.id));
+  let latest;
+  for (const board of boards) {
+    for (const { id, originBoardId } of await pages(`/rest/agile/1.0/board/${board.id}/sprint`)) {
+      if (ours.has(originBoardId) && !(latest?.id > id)) latest = { id, originBoardId };
+    }
+  }
+  return latest?.originBoardId ?? boards[0].id;
+}
+
 export async function loadIssues(project, sprintId) {
   // A sprint can hold issues from other projects; keep only the chosen one.
   const jql = encodeURIComponent(`project = "${project}"`);

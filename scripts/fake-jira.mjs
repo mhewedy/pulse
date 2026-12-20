@@ -111,6 +111,7 @@ const reason = { customfield_1: { required: true, name: 'Reason', schema: { type
 // A Technical-Task goes only to In Progress; others may also go straight to Done.
 const movesFor = (issue) => (issue.fields.issuetype.name === 'Technical-Task' ? [start] : issue.key === 'ORB-3' ? [close] : [start, close]);
 let limited = false;
+const created = []; // sprints made while running
 
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
@@ -186,8 +187,16 @@ createServer(async (req, res) => {
   if (pathname === '/rest/api/2/project') return send(200, [{ key: 'ORB', name: 'Orbit Store' }]);
   if (pathname === '/rest/api/2/field') return send(200, [{ id: SPRINT_FIELD, name: 'Sprint', custom: true, schema: { type: 'array', custom: 'com.pyxis.greenhopper.jira:gh-sprint' } }]);
   if (pathname.endsWith('/role')) return send(403, {});
+  if (req.method === 'POST' && pathname === '/rest/agile/1.0/sprint') {
+    // As for someone who may not manage sprints.
+    if (body.name.includes('refuse')) return send(403, { errorMessages: ['You do not have permission to manage sprints.'] });
+    const made = { id: 25 + created.length, state: 'future', ...body };
+    created.push(made);
+    return send(201, made);
+  }
+  if (req.method === 'POST' && /^\/rest\/agile\/1\.0\/sprint\/\d+\/issue$/.test(pathname)) return send(204);
   if (pathname === '/rest/agile/1.0/board') return send(200, { values: [{ id: 1 }], isLast: true });
-  if (pathname === '/rest/agile/1.0/board/1/sprint') return send(200, { values: [{ id: 24, name: 'Sprint 24', state: 'active', startDate: new Date(Date.now() - 12 * 86_400_000).toISOString(), endDate: new Date(Date.now() + (Number(process.env.FAKE_END_DAYS) || 16) * 86_400_000).toISOString() }], isLast: true });
+  if (pathname === '/rest/agile/1.0/board/1/sprint') return send(200, { values: [{ id: 24, name: 'Sprint 24', state: 'active', startDate: new Date(Date.now() - 12 * 86_400_000).toISOString(), endDate: new Date(Date.now() + (Number(process.env.FAKE_END_DAYS) || 16) * 86_400_000).toISOString() }, ...created], isLast: true });
   if (pathname === '/rest/agile/1.0/sprint/24/issue' || pathname === '/rest/api/2/search') {
     // A search of the whole project (the Project tab) sees the older issues too; the sprint's own never do.
     const jql = new URL(req.url, 'http://localhost').searchParams.get('jql') ?? '';

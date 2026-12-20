@@ -31,11 +31,16 @@
         </div>
       </div>
       <nav class="views" aria-label="View">
-        <button type="button" data-view="overview">Overview</button>
-        <button type="button" data-view="board">Board <span id="team-warn" hidden></span></button>
-        <button type="button" data-view="release">Release</button>
-        <button type="button" data-view="project">Project</button>
-        <button type="button" data-view="pending">Pending <span id="pending-count" hidden></span></button>
+        <div>
+          <button type="button" data-view="overview">Overview</button>
+          <button type="button" data-view="board">Board <span id="team-warn" hidden></span></button>
+          <button type="button" data-view="release">Release</button>
+          <button type="button" data-view="project">Project</button>
+        </div>
+        <!-- Set apart: not a view of the work, but the changes on their way to Jira. -->
+        <div>
+          <button type="button" data-view="pending">Pending <span id="pending-count" hidden></span></button>
+        </div>
       </nav>
       <div class="status">
         <span class="muted" id="updated" aria-live="polite"></span>
@@ -97,6 +102,7 @@
    </div>
    <div id="view-board" hidden>
     <div class="board-top">
+      <button type="button" class="plain primary" id="new-sprint">+ New sprint</button>
       <div class="as" role="group" aria-label="Show as">
         <button type="button" data-as="cards">Cards</button>
         <button type="button" data-as="counts">Counts</button>
@@ -217,6 +223,22 @@
   <div class="actions">
     <button type="button" class="plain" id="release-cancel">Cancel</button>
     <button type="button" class="plain primary" id="release-save"></button>
+  </div>
+</dialog>
+
+<dialog id="sprint-form" aria-labelledby="sprint-title">
+  <h2 id="sprint-title">New sprint</h2>
+  <label>Name<input id="sprint-name" type="text" maxlength="30" autocomplete="off"></label>
+  <div class="two">
+    <label>Starts<input id="sprint-start" type="date"></label>
+    <label>Ends<input id="sprint-end" type="date"></label>
+  </div>
+  <label>Goal (optional)<input id="sprint-goal" type="text" maxlength="1000" autocomplete="off"></label>
+  <label id="sprint-carry-label" class="check"><input id="sprint-carry" type="checkbox"><span><span id="sprint-carry-text"></span><small class="muted">Saved one at a time through Pending.</small></span></label>
+  <p class="muted" id="sprint-status" role="status"></p>
+  <div class="actions">
+    <button type="button" class="plain" id="sprint-cancel">Cancel</button>
+    <button type="button" class="plain primary" id="sprint-save">Create sprint</button>
   </div>
 </dialog>
 

@@ -10,7 +10,8 @@ main > header { display: block; position: relative; margin: 0 -32px 16px; backgr
 .filters select { field-sizing: content; max-width: 190px; text-overflow: ellipsis; margin: 0; padding: 3px 10px; background: var(--tint); font-size: 13px; font-weight: 600; }
 .filters option { background: var(--surface); }
 #sprint-dates { font-size: 12px; }
-.topbar .views { grid-column: 2; margin: 0; }
+.topbar .views { grid-column: 2; margin: 0; gap: 10px; padding: 0; background: none; }
+.topbar .views > div { display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--plane); }
 .topbar .views button { padding: 3px 16px; }
 .topbar .views button[aria-pressed="true"] { background: var(--accent); color: var(--surface); box-shadow: none; }
 .topbar .views button[aria-pressed="true"] #team-warn { color: inherit; }

@@ -34,8 +34,13 @@
 .release tr.on td { background: var(--tint); }
 .release td.c-pick, .release td.c-tag { width: 1%; white-space: nowrap; }
 .release td.c-tag span { padding: 1px 8px; border: 1px dashed var(--line); border-radius: 999px; font-size: 11px; color: var(--ink-2); }
-.release-head button.primary, .move-bar button.primary { font-weight: 600; color: var(--surface); background: var(--accent); border-color: var(--accent); }
+.release-head button.primary, .move-bar button.primary, #new-sprint { font-weight: 600; color: var(--surface); background: var(--accent); border-color: var(--accent); }
 .show-released { justify-self: center; }
 .move-bar { position: sticky; bottom: 12px; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; padding: 9px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 8px 24px rgba(20, 30, 50, .18); }
 .move-bar select { margin: 0; }
-#release-form input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--ink); background: var(--surface); }
+#release-form input, #sprint-form input:not([type="checkbox"]) { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--ink); background: var(--surface); }
+
+#sprint-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#sprint-form .check:not([hidden]) { display: flex; gap: 8px; align-items: flex-start; color: var(--ink); }
+#sprint-form .check input { flex: none; margin-top: 2px; }
+#sprint-form .check small { display: block; font-size: 12px; }

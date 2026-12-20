@@ -104,6 +104,11 @@ export function forgetIssues() {
   }
 }
 
+export function forgetOne(name) {
+  cache.delete(name);
+  forget(name);
+}
+
 // Drops everything, for when the connection changes.
 export function forgetAll() {
   cache.clear();
