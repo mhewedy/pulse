@@ -1,7 +1,7 @@
 // Dragging a number in the table, or a card on the board: pick the issues, then move and reassign them.
 // A drop changes nothing by itself; only the button in the box that opens does.
 import { $, el, dot, shortName, avatar } from './dom.js';
-import { movesFor } from './api.js';
+import { movesAtOnce } from './api.js';
 import { FORBIDDEN, stageOf } from './rules.js';
 import { issues, tags, saving } from './state.js';
 import { queue } from './pending.js';
@@ -81,11 +81,17 @@ export async function openDrop(from, to, refusal) {
     return;
   }
 
+  // Set once the list is drawn, to draw it again if Jira differs from what was remembered.
+  let redraw = null;
+  let later = null;
   let moves = {};
   if (moving) {
     $('drop-status').textContent = 'Reading the moves Jira allows…';
     try {
-      moves = await movesFor(list, from.status);
+      moves = await movesAtOnce(list, from.status, (now) => {
+        later = now;
+        if (request === opened && $('drop').open) redraw?.(now);
+      });
     } catch (e) {
       if (request === opened) $('drop-status').textContent = `Status moves unavailable. ${e.message}`;
       return;
@@ -93,76 +99,93 @@ export async function openDrop(from, to, refusal) {
   }
   if (request !== opened || !$('drop').open) return;
 
-  let free = MOST;
-  const rows = list.map((issue) => {
-    const leading = moving ? (moves[issue.key] ?? []).filter((m) => m.to === to.status) : [];
-    // Moves needing nothing come first. What the others need is asked for when Jira is tried.
-    const plain = leading.filter((m) => !m.needsFields);
-    const usable = plain.length ? plain : leading;
-    const blocked = saving(issue) ? 'Still being saved' : !moving || usable.length ? '' : `Jira doesn't allow this move`;
-    const box = el('input', { type: 'checkbox', disabled: Boolean(blocked), checked: !blocked && free > 0, ariaLabel: issue.key });
-    if (box.checked) free--;
-    // Jira sometimes offers two moves to the same status, which differ by name.
-    const how = usable.length > 1
-      ? el('select', { ariaLabel: `Which move for ${issue.key}` }, ...usable.map((m) => el('option', { value: m.id }, m.name)))
-      : null;
-    const note = el('div', { className: 'note muted' }, ...(how ? [how] : [blocked]));
-    const move = () => usable.find((m) => m.id === how?.value) ?? usable[0];
-    return { issue, box, note, blocked, how, move };
-  });
+  // "kept" is what had been ticked and picked, when the list is drawn a second time.
+  const draw = (moves, kept) => {
+    let free = MOST;
+    const rows = list.map((issue) => {
+      const leading = moving ? (moves[issue.key] ?? []).filter((m) => m.to === to.status) : [];
+      // Moves needing nothing come first. What the others need is asked for when Jira is tried.
+      const plain = leading.filter((m) => !m.needsFields);
+      const usable = plain.length ? plain : leading;
+      const blocked = saving(issue) ? 'Still being saved' : !moving || usable.length ? '' : `Jira doesn't allow this move`;
+      const wantedBefore = kept ? kept.ticked.has(issue.key) : true;
+      const box = el('input', { type: 'checkbox', disabled: Boolean(blocked), checked: !blocked && wantedBefore && free > 0, ariaLabel: issue.key });
+      if (box.checked) free--;
+      // Jira sometimes offers two moves to the same status, which differ by name.
+      const how = usable.length > 1
+        ? el('select', { ariaLabel: `Which move for ${issue.key}` }, ...usable.map((m) => el('option', { value: m.id }, m.name)))
+        : null;
+      const note = el('div', { className: 'note muted' }, ...(how ? [how] : [blocked]));
+      const move = () => usable.find((m) => m.id === how?.value) ?? usable[0];
+      return { issue, box, note, blocked, how, move };
+    });
 
-  // One resolution is picked for the whole batch, with nothing chosen for you.
-  const resolution = $('drop-resolution');
-  const offered = new Map(rows.flatMap((r) => r.move()?.resolutions ?? []).map((c) => [c.id, c.name]));
-  resolution.replaceChildren(el('option', { value: '' }, 'Choose…'), ...[...offered].map(([id, name]) => el('option', { value: id }, name)));
-  resolution.disabled = false;
-  const version = $('drop-version');
-  const versions = new Map(rows.flatMap((r) => r.move()?.versions ?? []).map((v) => [v.id, v.name]));
-  version.replaceChildren(el('option', { value: '' }, 'None'), ...[...versions].map(([id, name]) => el('option', { value: id }, name)));
-  // The release being worked towards is the one named "next", so it is chosen to start with.
-  version.value = [...versions].find(([, name]) => /next/i.test(name))?.[0] ?? '';
-  version.disabled = false;
+    // One resolution is picked for the whole batch, with nothing chosen for you.
+    const resolution = $('drop-resolution');
+    const offered = new Map(rows.flatMap((r) => r.move()?.resolutions ?? []).map((c) => [c.id, c.name]));
+    resolution.replaceChildren(el('option', { value: '' }, 'Choose…'), ...[...offered].map(([id, name]) => el('option', { value: id }, name)));
+    resolution.disabled = false;
+    const version = $('drop-version');
+    const versions = new Map(rows.flatMap((r) => r.move()?.versions ?? []).map((v) => [v.id, v.name]));
+    version.replaceChildren(el('option', { value: '' }, 'None'), ...[...versions].map(([id, name]) => el('option', { value: id }, name)));
+    // The release being worked towards is the one named "next", so it is chosen to start with.
+    version.value = [...versions].find(([, name]) => /next/i.test(name))?.[0] ?? '';
+    version.disabled = false;
+    if (kept) {
+      if (offered.has(kept.resolution)) resolution.value = kept.resolution;
+      if (versions.has(kept.version) || kept.version === '') version.value = kept.version;
+      for (const r of rows) if (r.how && [...r.how.options].some((o) => o.value === kept.how.get(r.issue.key))) r.how.value = kept.how.get(r.issue.key);
+    }
+    redraw = (now) => draw(now, {
+      ticked: new Set(rows.filter((r) => r.box.checked).map((r) => r.issue.key)),
+      how: new Map(rows.filter((r) => r.how).map((r) => [r.issue.key, r.how.value])),
+      resolution: resolution.value,
+      version: version.value,
+    });
 
-  const chosen = () => rows.filter((r) => r.box.checked);
-  const update = () => {
-    const wanted = chosen().some((r) => r.move()?.resolutions);
-    $('drop-resolution-label').hidden = !wanted;
-    $('drop-version-label').hidden = !chosen().some((r) => r.move()?.versions);
-    // A greyed-out button says nothing by itself, so say what it is waiting for.
-    $('drop-resolution-hint').textContent = resolution.value ? '' : `Pick one to enable ${verb}.`;
-    const count = chosen().length;
-    for (const r of rows) r.box.disabled = Boolean(r.blocked) || (!r.box.checked && count >= MOST);
-    $('drop-go').textContent = verb;
-    $('drop-go').disabled = !count || (wanted && !resolution.value) || [...extra.values()].some((input) => !input.value.trim());
-  };
-  for (const r of rows) {
-    r.box.onchange = update;
-    if (r.how) r.how.onchange = update;
-  }
-  resolution.onchange = update;
-  $('drop-extra').oninput = update;
+    const chosen = () => rows.filter((r) => r.box.checked);
+    const update = () => {
+      const wanted = chosen().some((r) => r.move()?.resolutions);
+      $('drop-resolution-label').hidden = !wanted;
+      $('drop-version-label').hidden = !chosen().some((r) => r.move()?.versions);
+      // A greyed-out button says nothing by itself, so say what it is waiting for.
+      $('drop-resolution-hint').textContent = resolution.value ? '' : `Pick one to enable ${verb}.`;
+      const count = chosen().length;
+      for (const r of rows) r.box.disabled = Boolean(r.blocked) || (!r.box.checked && count >= MOST);
+      $('drop-go').textContent = verb;
+      $('drop-go').disabled = !count || (wanted && !resolution.value) || [...extra.values()].some((input) => !input.value.trim());
+    };
+    for (const r of rows) {
+      r.box.onchange = update;
+      if (r.how) r.how.onchange = update;
+    }
+    resolution.onchange = update;
+    $('drop-extra').oninput = update;
 
-  const movable = rows.filter((r) => !r.blocked).length;
-  $('drop-warn').hidden = !FORBIDDEN[role]?.includes(to.status);
-  $('drop-warn').textContent = `Note: a ${role} is not expected to hold ${to.status}.`;
-  $('drop-status').textContent = movable ? '' : 'None of these can be changed from here.';
-  $('drop-list').replaceChildren(...rows.map((r) => el('div', { className: r.blocked ? 'item off' : 'item' },
-    r.box,
-    el('div', {},
-      el('div', {}, el('a', { href: r.issue.url, target: '_blank', rel: 'noopener noreferrer' }, r.issue.key),
-        el('span', { className: 'muted' }, ` · ${from.status}`)),
-      el('div', { dir: 'auto' }, r.issue.summary),
-      r.note))));
-  $('drop-go').hidden = !movable;
-  update();
-  $('drop-go').onclick = () => send(chosen(), { from, to, moving, replaces: refusal?.id });
-  // Tried again after a refusal: what Jira wants is asked for.
-  if (refusal) {
-    for (const r of rows) r.note.textContent = refusal.message;
-    showAsks(refusal.ask);
+    const movable = rows.filter((r) => !r.blocked).length;
+    $('drop-warn').hidden = !FORBIDDEN[role]?.includes(to.status);
+    $('drop-warn').textContent = `Note: a ${role} is not expected to hold ${to.status}.`;
+    $('drop-status').textContent = movable ? '' : 'None of these can be changed from here.';
+    $('drop-list').replaceChildren(...rows.map((r) => el('div', { className: r.blocked ? 'item off' : 'item' },
+      r.box,
+      el('div', {},
+        el('div', {}, el('a', { href: r.issue.url, target: '_blank', rel: 'noopener noreferrer' }, r.issue.key),
+          el('span', { className: 'muted' }, ` · ${from.status}`)),
+        el('div', { dir: 'auto' }, r.issue.summary),
+        r.note))));
+    $('drop-go').hidden = !movable;
     update();
-    $('drop-extra').querySelector('input, select')?.focus();
-  }
+    $('drop-go').onclick = () => send(chosen(), { from, to, moving, replaces: refusal?.id });
+    // Tried again after a refusal: what Jira wants is asked for.
+    if (refusal) {
+      for (const r of rows) r.note.textContent = refusal.message;
+      showAsks(refusal.ask);
+      update();
+      $('drop-extra').querySelector('input, select')?.focus();
+    }
+  };
+  draw(moves);
+  if (later) redraw(later);
 }
 
 const extra = new Map(); // field id: the input for a value Jira asked for
