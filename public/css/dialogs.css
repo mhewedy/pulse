@@ -29,8 +29,7 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 #card-name #card-name-box { flex: 1; margin: 0; padding: 6px 8px; font-size: 17px; font-weight: 600; line-height: 1.35; resize: none; }
 #card-name #card-edit { flex: none; font-size: 16px; line-height: 1.35; }
 #card-summary.edited::after { content: ' (edited)'; font-size: 13px; font-weight: 400; color: var(--ink-2); }
-#card-choices { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; padding: 14px; border-radius: 12px; background: var(--plane); }
-@media (max-width: 520px) { #card-choices { grid-template-columns: minmax(0, 1fr); } }
+#card-choices { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 12px; background: var(--plane); }
 #card-choices label, #card-choices .field { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 #card-choices label > span:first-child, #card-choices .field > span:first-child { display: block; margin-bottom: 4px; }
 #card-choices select { width: 100%; min-width: 0; max-width: none; margin: 0; }
