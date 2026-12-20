@@ -1,6 +1,7 @@
 // The board: every issue as a card under its status. Dragging a card, or the button in its
 // popup, opens the move box, so nothing changes in Jira by itself.
 import { $, el, dot, shortName, avatar } from './dom.js';
+import { searchable } from './pick.js';
 import { stageOf, phaseOf, flagged, workDaysSince, STUCK_AFTER } from './rules.js';
 import { issues, members, tags, activity, render } from './state.js';
 import { draggable, droppable, openDrop } from './drag.js';
@@ -253,6 +254,7 @@ function openCard(issue) {
   person.replaceChildren(
     el('option', { value: '' }, shortName(issue.assignee)),
     ...people.filter((p) => p.id !== issue.assigneeId).map((p) => el('option', { value: p.id }, `${shortName(p.who)} (${p.role})`)));
+  searchable(person, 'Assignee');
 
   // The dot and the initials follow what is picked.
   const update = () => {

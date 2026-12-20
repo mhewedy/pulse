@@ -4,7 +4,7 @@ import { cached } from './jira.mjs';
 import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, rememberedMoves, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
-import { createIssue, createSprint, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
+import { changeForm, createSprint, saveChange, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
 import { handlePending } from './queue.mjs';
 import { connectionStatus } from './settings.mjs';
 import { serveFile, version } from './files.mjs';
@@ -30,10 +30,10 @@ export async function handle(req, res) {
     if (req.method === 'PUT' && hide?.[2]) return await putHidden(req, res, hide[1], decodeURIComponent(hide[2]));
     const features = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/features$/);
     if (features && req.method === 'PUT') return await putFeatures(req, res, features[1]);
-    const add = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/sprint\/(\d{1,10})\/issue$/);
-    if (req.method === 'POST' && add) return await createIssue(req, res, add[1], add[2]);
     const planned = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/sprints$/);
     if (req.method === 'POST' && planned) return await createSprint(req, res, planned[1]);
+    const change = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/changes(?:\/([A-Z][A-Z0-9_]*-\d+))?$/);
+    if (change?.[2] && req.method === 'PUT') return await saveChange(req, res, change[1], change[2]);
     const versions = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/versions(?:\/(\d{1,15}))?$/);
     if (versions && req.method === (versions[2] ? 'PUT' : 'POST')) return await saveVersion(req, res, versions[1], versions[2]);
     if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
@@ -54,6 +54,8 @@ export async function handle(req, res) {
       return json(res, 200, await cached(`${stats[1]} overview`, 6 * 3_600_000, () => loadStats(stats[1]), { behind: true, fresh }));
     }
 
+    const form = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/change-form$/);
+    if (form) return json(res, 200, await changeForm(form[1]));
     const remembered = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/remembered-moves$/);
     if (remembered) {
       return json(res, 200, { data: rememberedMoves(remembered[1], searchParams.get('status'), searchParams.getAll('type').slice(0, 20)) });

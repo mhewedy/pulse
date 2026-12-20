@@ -1,6 +1,7 @@
 // What the dashboard reads from Jira.
 import { jira } from './jira.mjs';
 import { connection } from './settings.mjs';
+import { askNew } from './fields.mjs';
 import { readSetting, writeSetting } from './db.mjs';
 
 export async function loadProjects() {
@@ -113,10 +114,73 @@ export async function loadReleaseIssues(project) {
   let page;
   do {
     page = await jira(`/rest/api/2/search?jql=${jql}&startAt=${all.length}&maxResults=100` +
-      `&fields=summary,assignee,status,issuetype,priority,updated,subtasks,parent,fixVersions${sprintField ? `,${sprintField}` : ''}`);
+      `&fields=summary,description,assignee,status,issuetype,priority,updated,subtasks,parent,fixVersions${sprintField ? `,${sprintField}` : ''}`);
     all.push(...page.issues);
   } while (all.length < page.total && page.issues.length);
-  return all.map((issue) => ({ ...asIssue(issue), sprintName: sprintOf(issue.fields[sprintField]) }));
+  return all.map((issue) => ({
+    ...asIssue(issue),
+    sprintName: sprintOf(issue.fields[sprintField]),
+    // Only a Change's text is used, and the others' would only make the answer bigger.
+    ...(/^change( request)?$/i.test(issue.fields.issuetype.name) ? { description: issue.fields.description ?? '' } : {}),
+  }));
+}
+
+// The page fills these itself; Jira fills the reporter.
+const OURS = new Set(['project', 'issuetype', 'summary', 'description', 'fixVersions', 'reporter']);
+
+// What a field starts with: what the last Change had, where that is a choice rather than something written.
+function startWith(ask, had) {
+  if (ask.kind === 'objects') return [had].flat().filter((v) => typeof v === 'string').join(', ');
+  if (ask.kind !== 'one' && ask.kind !== 'many') return '';
+  const id = [had].flat()[0]?.id;
+  return ask.choices.some((c) => c.id === id) ? id : '';
+}
+
+// The two kinds a release usually gets, from the last release that had two: "API Change - x" is "API Change".
+function kindsIn(changes) {
+  const releases = {};
+  for (const { fields } of changes) {
+    for (const version of fields.fixVersions ?? []) (releases[version.id] ??= []).push(fields.summary.split(' - ')[0].trim());
+  }
+  const found = Object.entries(releases).sort((a, b) => b[0] - a[0]).map(([, names]) => [...new Set(names)]).find((n) => n.length > 1);
+  return found ? found.slice(0, 2).sort() : null;
+}
+
+// What creating a Change takes here: its issue type, the fields its screen has, and how the last one was filled.
+export async function loadChangeForm(project) {
+  const base = `/rest/api/2/issue/createmeta/${project}/issuetypes`;
+  const types = (await jira(`${base}?maxResults=100`)).values;
+  const type = types.find((t) => /^change$/i.test(t.name)) ?? types.find((t) => /^change request$/i.test(t.name));
+  if (!type) return { problem: 'This project has no issue type named Change.' };
+  const all = [];
+  let page;
+  do {
+    page = await jira(`${base}/${type.id}?startAt=${all.length}&maxResults=100`);
+    all.push(...page.values);
+  } while (!page.isLast && page.values.length);
+  if (!all.some((f) => f.fieldId === 'fixVersions')) {
+    return { problem: `Jira's screen for creating a ${type.name} has no Fix Version field, so it cannot be tied to a release.` };
+  }
+  const offered = all.filter((f) => !OURS.has(f.fieldId)).map((f) => ({ f, ask: askNew(f.fieldId, f) }));
+  const needed = ({ f }) => f.required && !f.hasDefaultValue;
+  const unfillable = offered.filter((o) => needed(o) && !o.ask).map((o) => o.f.name);
+  if (unfillable.length) {
+    return { problem: `Jira also requires ${unfillable.join(', ')}, which cannot be filled in here. Create the ${type.name} in Jira.` };
+  }
+  const usable = offered.filter((o) => o.ask);
+  const jql = `project = ${project} AND issuetype = ${type.id} ORDER BY created DESC`;
+  const found = (await jira(`/rest/api/2/search?jql=${encodeURIComponent(jql)}&maxResults=10&fields=${['summary', 'fixVersions', ...usable.map((o) => o.ask.id)].join(',')}`)).issues;
+  const last = found[0]?.fields ?? {};
+  return {
+    type: type.id,
+    kinds: kindsIn(found),
+    fields: usable.map((o) => ({
+      ...o.ask,
+      required: needed(o),
+      usual: needed(o) || [last[o.ask.id]].flat().some((v) => v != null && v !== ''),
+      value: startWith(o.ask, last[o.ask.id]),
+    })),
+  };
 }
 
 // The project's versions, the archived ones left out.

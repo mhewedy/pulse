@@ -31,10 +31,18 @@ dialog textarea { display: block; width: 100%; margin-top: 4px; padding: 8px; fo
 #card-summary.edited::after { content: ' (edited)'; font-size: 13px; font-weight: 400; color: var(--ink-2); }
 #card-choices { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; padding: 14px; border-radius: 12px; background: var(--plane); }
 @media (max-width: 520px) { #card-choices { grid-template-columns: minmax(0, 1fr); } }
-#card-choices label { margin: 0; font-size: 12px; font-weight: 600; }
-#card-choices label > span:first-child { display: block; margin-bottom: 4px; }
+#card-choices label, #card-choices .field { margin: 0; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+#card-choices label > span:first-child, #card-choices .field > span:first-child { display: block; margin-bottom: 4px; }
 #card-choices select { width: 100%; min-width: 0; max-width: none; margin: 0; }
-#card-choices .with { display: flex; align-items: center; gap: 8px; }
+#card-choices { align-items: start; }
+#card-choices .with { display: flex; align-items: flex-start; gap: 8px; }
+.searchable { flex: 1; min-width: 0; }
+.searchable input { width: 100%; box-sizing: border-box; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); text-overflow: ellipsis; }
+.searchable .options { max-height: 220px; overflow-y: auto; margin-top: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 14px; font-weight: 400; color: var(--ink); }
+.searchable [role="option"] { padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+.searchable [role="option"]:hover { background: var(--plane); }
+.searchable [role="option"][aria-selected="true"] { background: var(--accent); color: var(--surface); }
+.searchable .options p { margin: 4px 8px; }
 #card-choices .avatar { background: var(--surface); border: 1px solid var(--line); }
 #card .primary:disabled { opacity: 1; color: var(--ink-2); background: var(--line); border-color: var(--line); }
 /* Dragging in the table: the number can be picked up, and the cell under it is outlined. */

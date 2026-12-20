@@ -23,7 +23,8 @@ export const saving = (issue) => issue.unsaved === 'waiting' || issue.unsaved ==
 
 function apply(issue, change, at = readAt) {
   const { key, from, to, state, moved, sprint, rename, release } = change;
-  if (key !== issue.key || !ahead(change, at)) return issue;
+  // A new issue is no change to one: it is Jira's own once it is there.
+  if (change.create || key !== issue.key || !ahead(change, at)) return issue;
   // A new title shows at once; one Jira refused keeps its old title and is marked.
   if (rename) return state === 'failed' ? { ...issue, unsaved: state } : { ...issue, summary: rename.to, unsaved: state === 'saved' ? undefined : state };
   if (release) {

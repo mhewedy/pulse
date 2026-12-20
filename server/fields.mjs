@@ -14,6 +14,17 @@ export function askFor(id, field) {
   return kind ? { id, name: field.name, kind } : null;
 }
 
+// The same for a new issue's own form, which also has dates with times, long text and Asset objects.
+// Jira's other special text fields are left out: typed by hand they would only be refused.
+export function askNew(id, field) {
+  const custom = field.schema?.custom?.split(':').pop() ?? '';
+  if (/default-object/.test(custom)) return { id, name: field.name, kind: 'objects' };
+  if (field.schema?.type === 'datetime') return { id, name: field.name, kind: 'datetime' };
+  if (field.schema?.type === 'string' && custom && !['textarea', 'textfield', 'url'].includes(custom)) return null;
+  const ask = askFor(id, field);
+  return ask && custom === 'textarea' ? { ...ask, kind: 'textarea' } : ask;
+}
+
 // What Jira takes for what was typed or picked, or undefined when it makes no sense.
 export function jiraValue(ask, typed) {
   if (typeof typed !== 'string' || !typed.trim() || typed.length > 2000) return undefined;
@@ -22,6 +33,17 @@ export function jiraValue(ask, typed) {
   if (ask.kind === 'one' || ask.kind === 'many') {
     if (!ask.choices.some((c) => c.id === text)) return undefined;
     return ask.kind === 'many' ? [{ id: text }] : { id: text };
+  }
+  if (ask.kind === 'datetime') {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text)) return undefined;
+    const off = -new Date(text).getTimezoneOffset();
+    const two = (n) => String(Math.floor(Math.abs(n))).padStart(2, '0');
+    return `${text}:00.000${off < 0 ? '-' : '+'}${two(off / 60)}${two(off % 60)}`;
+  }
+  // "Name (KEY-12)", as Jira shows them, or just the key.
+  if (ask.kind === 'objects') {
+    const keys = text.match(/\b[A-Z][A-Z0-9_]*-\d+\b/g);
+    return keys ? keys.map((key) => ({ key })) : undefined;
   }
   if (ask.kind === 'number') return Number.isFinite(Number(text)) ? Number(text) : undefined;
   if (ask.kind === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : undefined;

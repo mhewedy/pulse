@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const FAKE = Number(process.env.FAKE_PORT) || 8798;
 const PORT = Number(process.env.PORT) || 8797;
+let tightened = false;
 const DATA = join(tmpdir(), `pulse-fake-${PORT}`);
 
 const person = (name, displayName) => ({ name, key: name, displayName, active: true });
@@ -131,6 +132,34 @@ createServer(async (req, res) => {
   const body = text ? JSON.parse(text) : null;
   if (req.method !== 'GET') console.log('WRITE', req.method, pathname, text);
 
+  if (pathname === '/rest/api/2/issue/createmeta/ORB/issuetypes') return send(200, { values: [{ id: '1', name: 'Task' }, { id: '50', name: 'Change' }], isLast: true });
+  if (pathname === '/rest/api/2/issue/createmeta/ORB/issuetypes/50') {
+    return send(200, { isLast: true, values: [
+      ...['summary', 'description', 'fixVersions', 'reporter'].map((id) => ({ fieldId: id, name: id, required: id !== 'description' })),
+      { fieldId: 'customfield_2', name: 'Risk', required: true, schema: { type: 'option' }, allowedValues: [{ id: '7', value: 'Low' }, { id: '8', value: 'High' }] },
+      { fieldId: 'customfield_3', name: 'Delivery', required: true, schema: { type: 'option' }, allowedValues: [{ id: '31', value: 'Application' }, { id: '32', value: 'Both' }] },
+      { fieldId: 'customfield_4', name: 'Service', schema: { type: 'any', custom: 'x:rlabs-customfield-default-object' } },
+      { fieldId: 'customfield_5', name: 'Planned start', schema: { type: 'datetime', custom: 'x:datetime' } },
+      { fieldId: 'customfield_6', name: 'Justification', schema: { type: 'string', custom: 'x:textarea' } },
+      ...(tightened ? [{ fieldId: 'customfield_8', name: 'Approver note', required: true, schema: { type: 'string', custom: 'x:textfield' } }] : []),
+      { fieldId: 'customfield_7', name: 'A table', schema: { type: 'string', custom: 'x:stagil-table-field' } },
+    ] });
+  }
+  if (pathname === '/rest/api/2/search' && /issuetype = 50/.test(new URL(req.url, 'http://localhost').searchParams.get('jql') ?? '')) {
+    const past = (summary) => ({ fields: { summary, fixVersions: [{ id: '30' }], customfield_2: { id: '7' }, customfield_3: { id: '31' }, customfield_4: ['Store (SRV-9)'], customfield_5: '2026-11-01T10:00:00.000+0300' } });
+    return send(200, { issues: [past('Frontend Change - search'), past('API Change - search')] });
+  }
+  if (req.method === 'POST' && pathname === '/rest/api/2/issue' && body.fields.issuetype.id === '50') {
+    // A field made required after the form was read, as an administrator might.
+    if (body.fields.summary.includes('tighten')) tightened = true;
+    if (tightened && !body.fields.customfield_8) return send(400, { errorMessages: ['Approver note is required.'] });
+    if (body.fields.summary.includes('refuse')) return send(400, { errorMessages: ['Jira does not like this Change.'] });
+    const made = add(body.fields.summary, 'Change', 'Open', null);
+    made.fields.description = body.fields.description;
+    console.log('CHANGE', JSON.stringify(body.fields));
+    made.fields.fixVersions = body.fields.fixVersions.map(({ id }) => versions.find((v) => v.id === id));
+    return send(201, { key: made.key });
+  }
   if (req.method === 'POST' && pathname === '/rest/api/2/issue') {
     const f = body.fields;
     // A title with "refuse" in it is turned down.
@@ -168,7 +197,7 @@ createServer(async (req, res) => {
       return send(204);
     }
     if (req.method === 'PUT' && !pathname.endsWith('/assignee') && body?.fields?.summary) {
-      one.fields.summary = body.fields.summary;
+      Object.assign(one.fields, body.fields);
       return send(204);
     }
     if (req.method === 'PUT' && body?.update?.fixVersions) {

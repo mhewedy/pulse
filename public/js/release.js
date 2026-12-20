@@ -7,6 +7,7 @@ import { sprintPace, PACE_DAYS } from './trend.js';
 import { copyLink, WARM_AFTER } from './board.js';
 import { get, post, put } from './api.js';
 import { queue } from './pending.js';
+import { changeSection, isChange } from './changes.js';
 import { infoButton } from './info.js';
 
 const DAY = 86_400_000;
@@ -14,8 +15,9 @@ const DAY = 86_400_000;
 const NEAR_END = 7 * DAY;
 // Unfinished issues listed before the rest are asked for.
 const FIRST = 8;
-// Test cases do not ship in a release, so this tab leaves them out altogether.
-const shipped = () => issues.filter((i) => i.type !== 'Test Case');
+// Test cases do not ship in a release, and a Change is about one rather than in it.
+const counted = (i) => i.type !== 'Test Case' && !isChange(i);
+const shipped = () => issues.filter(counted);
 const PHASES = [['dev', 'Dev', 'var(--s1)'], ['qa', 'QA', 'var(--s3)'], ['done', 'Done', 'var(--s4)']];
 
 // What was opened or closed by hand stays so through the refresh every minute.
@@ -54,7 +56,7 @@ async function readApart() {
 function outside() {
   if (apart.project !== $('project').value) return [];
   const here = new Set(issues.map((i) => i.key));
-  return withChanges(apart.list.filter((i) => !here.has(i.key) && i.type !== 'Test Case'), apart.read);
+  return withChanges(apart.list.filter((i) => !here.has(i.key) && counted(i)), apart.read);
 }
 
 const sprintOnScreen = () => sprints.find((s) => String(s.id) === $('sprint').value);
@@ -258,6 +260,9 @@ function card(release, pace, since) {
         el('div', { className: 'muted' }, verdict.under))),
     ...(open ? [
       ...(verdict.why ? [el('p', { className: 'muted why' }, verdict.why)] : []),
+      ...(release.unnamed || release.released || apart.project !== $('project').value ? [] : changeSection(release,
+        apart.list.filter((i) => isChange(i) && i.versions.some((v) => v.id === release.id)),
+        () => { forgetVersions(); render(); })),
       ...(beyond && release.here.length ? [el('h4', {}, `In ${sprint?.name} · ${release.here.length}`)] : []),
       ...(unfinished.length ? [rows(all ? unfinished : unfinished.slice(0, FIRST), since, release.id)] : []),
       ...(unfinished.length > FIRST ? [

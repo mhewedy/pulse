@@ -1,7 +1,7 @@
 // Requests that change something: a new issue, an assignee, status or sprint in Jira, or the local database.
-import { jira, write, whoIs, forgetIssues, forgetAll, forgetOne } from './jira.mjs';
+import { jira, write, whoIs, cached, forgetIssues, forgetAll, forgetOne } from './jira.mjs';
 import { connection, saveConnection } from './settings.mjs';
-import { movesFrom, sprintBoard } from './loaders.mjs';
+import { movesFrom, sprintBoard, loadChangeForm } from './loaders.mjs';
 import { askFor, jiraValue, wanted } from './fields.mjs';
 import { ROLES, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from './db.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
@@ -203,44 +203,88 @@ export async function createSprint(req, res, project) {
   json(res, 200, { sprint: { id, name, state, startDate, endDate } });
 }
 
-// A new issue on the sprint, for one person, moved to the status of the column it was asked in.
-// Once it exists, a later step that fails is reported beside its key, so it is not created twice.
-export async function createIssue(req, res, project, sprint) {
+// New text for a release's Change.
+export async function saveChange(req, res, project, key) {
   if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
-  const { type, summary, assignee, status } = (await readJson(req).catch(() => null)) ?? {};
-  const title = typeof summary === 'string' ? summary.trim() : '';
-  if (!title || title.length > 255) return json(res, 400, { error: 'Enter a title of up to 255 characters.' });
-  if (typeof type !== 'string' || !type || typeof status !== 'string' || !(assignee === null || typeof assignee === 'string')) {
-    return json(res, 400, { error: 'Invalid request' });
-  }
-  const made = await write('POST', '/rest/api/2/issue', {
-    fields: { project: { key: project }, issuetype: { name: type }, summary: title, ...(assignee ? { assignee: { name: assignee } } : {}) },
-  });
-  if (!made.ok) return refused(res, made);
-  const { key } = await made.json();
-  console.log(`Created ${key}`);
-
-  let inSprint = false;
-  let now = null;
-  let problem = null;
-  try {
-    const added = await write('POST', `/rest/agile/1.0/sprint/${sprint}/issue`, { issues: [key] });
-    inSprint = added.ok;
-    const issue = await jira(`/rest/api/2/issue/${key}?fields=status&expand=transitions.fields`);
-    now = issue.fields.status.name;
-    if (now !== status) {
-      // Only a move that asks for nothing more: there is nothing here to fill it in with.
-      const move = movesFrom(issue.transitions ?? []).find((m) => m.to === status && !m.needsFields);
-      const moved = move && await write('POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: move.id } });
-      if (moved?.ok) now = status;
-      else problem = `Jira won't move it to ${status} from here, so it is in ${now}.`;
-    }
-  } catch (e) {
-    problem = e.message;
-  }
-  if (!inSprint) problem = [`It could not be put in the sprint.`, problem].filter(Boolean).join(' ');
+  const body = await readJson(req, 200_000).catch(() => null);
+  const summary = typeof body?.summary === 'string' ? body.summary.replace(/\s+/g, ' ').trim() : '';
+  const description = typeof body?.description === 'string' ? body.description : '';
+  if (!summary || summary.length > 255) return json(res, 400, { error: 'Enter a summary of up to 255 characters.' });
+  if (description.length > 30_000) return json(res, 400, { error: 'The content is longer than Jira takes.' });
+  // Only a Change is rewritten from here.
+  if (!key.toUpperCase().startsWith(`${project.toUpperCase()}-`)) return json(res, 400, { error: 'Invalid request' });
+  const issue = await jira(`/rest/api/2/issue/${key}?fields=issuetype`);
+  if (!/^change( request)?$/i.test(issue.fields.issuetype.name)) return json(res, 400, { error: `${key} is not a Change.` });
+  const reply = await write('PUT', `/rest/api/2/issue/${key}`, { fields: { summary, description } });
+  if (!reply.ok) return refused(res, reply);
+  console.log(`Edited ${key}`);
   forgetIssues();
-  json(res, 200, { key, url: `${connection().url}/browse/${key}`, inSprint, status: now, problem });
+  json(res, 200, { key });
+}
+
+export const changeForm = (project) => cached(`${project} change form`, 3_600_000, () => loadChangeForm(project));
+
+async function changeFields({ project, versionId, title, description, values }) {
+  const { data: form } = await changeForm(project);
+  if (form.problem) stop(form.problem);
+  const fields = { project: { key: project }, issuetype: { id: form.type }, summary: title, description, fixVersions: [{ id: versionId }] };
+  for (const ask of form.fields) {
+    const typed = values[ask.id];
+    if (!typed) {
+      if (ask.required) stop(`Fill in ${ask.name}.`);
+      continue;
+    }
+    const value = jiraValue(ask, typed);
+    if (value === undefined) stop(`${ask.name} is not filled in as Jira takes it.`);
+    fields[ask.id] = value;
+  }
+  return fields;
+}
+
+// Creates the issue a queued item asks for and returns its key. Creating is not safe to repeat, so a
+// failure that may have come after Jira made it is marked "unsure".
+export async function createIssue(item) {
+  try {
+    return await sendIssue(item);
+  } catch (e) {
+    // Jira may want something the form did not have, so its fields are read again for the next try.
+    if (item.kind === 'change' && !e.busy) forgetOne(`${item.project} change form`);
+    throw e;
+  }
+}
+
+async function sendIssue(item) {
+  const fields = item.kind === 'change' ? await changeFields(item) : {
+    project: { key: item.project }, issuetype: { name: item.type }, summary: item.title,
+    ...(item.assignee ? { assignee: { name: item.assignee } } : {}),
+  };
+  let key;
+  try {
+    const reply = await write('POST', '/rest/api/2/issue', { fields });
+    if (!reply.ok) {
+      const { message } = await reasonIn(reply);
+      stop(message, { busy: reply.status === 429, sure: reply.status < 500 });
+    }
+    ({ key } = await reply.json());
+  } catch (e) {
+    throw Object.assign(e, { unsure: !e.sure && !e.busy });
+  }
+  console.log(`Created ${key}`);
+  return key;
+}
+
+// What a new task still needs: its sprint, and the status of the column it was asked in. Safe to repeat.
+export async function placeTask(key, { sprint, status }) {
+  const added = await write('POST', `/rest/agile/1.0/sprint/${sprint}/issue`, { issues: [key] });
+  if (!added.ok) await stopOn(added);
+  const issue = await jira(`/rest/api/2/issue/${key}?fields=status&expand=transitions.fields`);
+  const now = issue.fields.status.name;
+  if (now === status) return;
+  // Only a move that asks for nothing more: there is nothing here to fill it in with.
+  const move = movesFrom(issue.transitions ?? []).find((m) => m.to === status && !m.needsFields);
+  if (!move) stop(`Jira won't move it to ${status} from here, so it is in ${now}.`);
+  const moved = await write('POST', `/rest/api/2/issue/${key}/transitions`, { transition: { id: move.id } });
+  if (!moved.ok) await stopOn(moved);
 }
 
 // Into another sprint, or out of every sprint into the backlog. Jira takes 50 at a time.

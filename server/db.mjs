@@ -138,9 +138,13 @@ export function claimPending(url) {
   // A cleared one is kept while the page may still need it.
   db.prepare("DELETE FROM pending WHERE (state = 'saved' AND saved_at < ?) OR (state = 'cleared' AND saved_at < ?)")
     .run(Date.now() - HISTORY, Date.now() - RECENT);
-  for (const { id, owner } of db.prepare("SELECT id, owner FROM pending WHERE state = 'saving'").all()) {
+  for (const { id, owner, change, moved } of db.prepare("SELECT id, owner, change, moved FROM pending WHERE state = 'saving'").all()) {
     if (alive(owner)) return null;
-    updatePending(id, { state: 'waiting' });
+    const left = JSON.parse(change);
+    // An issue being created may already be in Jira, so it is not sent again by itself.
+    if (left.create && !moved) {
+      updatePending(id, { state: 'failed', error: 'Pulse stopped while creating this. Check Jira before creating it again.', change: JSON.stringify({ ...left, unsure: true }) });
+    } else updatePending(id, { state: 'waiting' });
   }
   const row = db.prepare("SELECT * FROM pending WHERE url = ? AND state = 'waiting' ORDER BY id LIMIT 1").get(url);
   if (!row) return null;

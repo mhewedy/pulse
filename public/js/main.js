@@ -13,7 +13,7 @@ import { renderRelease, forgetVersions } from './release.js';
 import { loadProject, refreshProject, renderProject } from './project.js';
 import { initSetup } from './setup.js';
 import { initInfo } from './info.js';
-import { busy, startPending, renderPending } from './pending.js';
+import { busy, startPending, renderPending, onCreated } from './pending.js';
 import { param, setParams } from './url.js';
 import { openSprintForm, sprintOptions, NEW_SPRINT } from './sprint.js';
 
@@ -354,6 +354,10 @@ if (navigator.windowControlsOverlay?.visible) document.documentElement.classList
 const banner = document.querySelector('main > header');
 new ResizeObserver(() => document.documentElement.style.setProperty('--header', `${banner.offsetHeight}px`)).observe(banner);
 loadTags();
+onCreated(() => {
+  forgetVersions();
+  if (!busy()) load();
+});
 startPending();
 
 // Without a Jira connection there is nothing to load: ask for one first.

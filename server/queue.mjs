@@ -3,7 +3,8 @@
 import { heldUntil } from './jira.mjs';
 import { connection } from './settings.mjs';
 import { pendingFor, addPending, updatePending, retryPending, removePending, claimPending, clearHistory, RECENT } from './db.mjs';
-import { moveStatus, assign, assignable, toSprint, rename, setRelease } from './writes.mjs';
+import { moveStatus, assign, assignable, toSprint, rename, setRelease, createIssue, placeTask } from './writes.mjs';
+import { forgetIssues } from './jira.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
 
 // Left unsent this long, a change is not sent without being looked at again.
@@ -24,8 +25,25 @@ const reply = (res) => {
   });
 };
 
+// A new task or Change, not in Jira yet: its key is "new" until it is.
+function newIssue(c) {
+  const text = (value, most = 300) => typeof value === 'string' && value.length <= most;
+  const title = String(c?.title ?? '').replace(/\s+/g, ' ').trim();
+  if (!title || title.length > 255 || !/^[A-Za-z][A-Za-z0-9_]{0,30}$/.test(c.project)) return null;
+  const made = (create) => ({ key: 'new', change: { summary: title, url: '', create: { kind: c.kind, project: c.project, title, ...create } } });
+  if (c.kind === 'task') {
+    const fine = text(c.type) && c.type && text(c.status) && /^\d{1,10}$/.test(c.sprint) && (c.assignee === null || text(c.assignee));
+    return fine ? made({ type: c.type, status: c.status, sprint: c.sprint, assignee: c.assignee }) : null;
+  }
+  const values = Object.entries(c.values ?? {});
+  const fine = c.kind === 'change' && /^\d{1,15}$/.test(c.versionId) && text(c.versionName) && text(c.description, 30_000)
+    && values.length <= 80 && values.every(([id, value]) => text(id) && text(value, 2000));
+  return fine ? made({ versionId: c.versionId, versionName: c.versionName, description: c.description, values: c.values ?? {} }) : null;
+}
+
 // Only what is needed, in the shapes expected. Returns null for anything else.
-function checked({ key, summary, url, from, to, move, sprint, rename: title, release } = {}) {
+function checked({ key, summary, url, from, to, move, sprint, rename: title, release, create } = {}) {
+  if (create) return newIssue(create);
   const issue = { summary: String(summary ?? '').slice(0, 255), url: /^https?:\/\//.test(url) ? url : '' };
   const text = (value) => typeof value === 'string' && value.length <= 300;
   const person = (p) => p && text(p.who) && text(p.status) && (p.id === null || text(p.id));
@@ -103,6 +121,34 @@ async function sendToSprint(row, to) {
   return true;
 }
 
+// "moved" here means the issue exists, so trying again only does what is left.
+async function sendNew(row, change) {
+  let key = row.key;
+  try {
+    if (!row.moved) {
+      key = await createIssue(change.create);
+      change.url = `${connection().url}/browse/${key}`;
+      delete change.unsure;
+      updatePending(row.id, { key, moved: 1, change: JSON.stringify(change) });
+    }
+    if (change.create.kind === 'task') await placeTask(key, change.create);
+    updatePending(row.id, { state: 'saved', saved_at: Date.now() });
+    forgetIssues();
+  } catch (e) {
+    if (e.busy) {
+      updatePending(row.id, { state: 'waiting' });
+      return false;
+    }
+    console.error(`${key}: ${e.message}`);
+    if (e.unsure) updatePending(row.id, { change: JSON.stringify({ ...change, unsure: true }) });
+    if (key !== 'new') {
+      forgetIssues();
+      fail(row, `${key} was created. ${e.message}`);
+    } else fail(row, e.unsure ? `${e.message} It may have been created: check Jira before creating it again.` : e.message);
+  }
+  return true;
+}
+
 // False when Jira is too busy, so the rest are left for later.
 async function send(row) {
   const { from, to, move, sprint, rename: title, release } = JSON.parse(row.change);
@@ -110,6 +156,7 @@ async function send(row) {
     fail(row, 'Not sent for over an hour. Check it, then press Try again.');
     return true;
   }
+  if (row.change.startsWith('{') && JSON.parse(row.change).create) return sendNew(row, JSON.parse(row.change));
   if (sprint) return sendToSprint(row, sprint.to);
   if (title || release) {
     try {

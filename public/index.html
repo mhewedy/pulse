@@ -196,7 +196,7 @@
   </div>
   <div id="card-choices">
     <label><span><i class="dot" id="card-dot" aria-hidden="true"></i>Status</span> <select id="card-status" autofocus></select></label>
-    <label><span>Assignee</span> <span class="with"><span id="card-face"></span><select id="card-person"></select></span></label>
+    <div class="field"><span>Assignee</span> <span class="with"><span id="card-face"></span><select id="card-person"></select></span></div>
   </div>
   <div class="actions">
     <button type="button" class="plain" id="card-close">Cancel</button>
@@ -223,6 +223,28 @@
   <div class="actions">
     <button type="button" class="plain" id="release-cancel">Cancel</button>
     <button type="button" class="plain primary" id="release-save"></button>
+  </div>
+</dialog>
+
+<dialog id="change-form" aria-labelledby="change-title">
+  <h2 id="change-title"></h2>
+  <div id="change-count" role="group" aria-label="How many Changes">How many:
+    <button type="button" class="plain" data-count="1">1</button>
+    <button type="button" class="plain" data-count="2">2</button>
+  </div>
+  <p class="muted" id="change-about"></p>
+  <div id="change-rows"></div>
+  <div class="change-tools">
+    <button type="button" class="plain" id="change-summarize">Summarize</button>
+    <button type="button" class="plain" id="change-copy">⧉ Copy for AI</button>
+    <button type="button" class="link" id="change-rewrite">↻ Full task list</button>
+  </div>
+  <div id="change-features" hidden></div>
+  <details id="change-more"><summary>More fields</summary><div id="change-more-rows"></div></details>
+  <p class="muted" id="change-status" role="status"></p>
+  <div class="actions">
+    <button type="button" class="plain" id="change-cancel">Cancel</button>
+    <button type="button" class="plain primary" id="change-save"></button>
   </div>
 </dialog>
 

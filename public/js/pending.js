@@ -11,12 +11,24 @@ let waiting = 0; // seconds Jira has asked to be left alone
 let seen = '';
 
 const unsaved = () => items.filter((i) => i.state !== 'saved');
+// Issues asked for that are not in Jira yet, for where they will appear.
+export const creating = (kind) => items.filter((i) => i.create?.kind === kind && i.key === 'new');
+
+// main.js reads Jira again once something new is in it; changes.js reopens a refused Change.
+let created = () => {};
+let reopen = () => {};
+export const onCreated = (fn) => { created = fn; };
+export const onReopen = (fn) => { reopen = fn; };
+const made = new Set();
+
 export const busy = () => items.some((i) => i.state === 'waiting' || i.state === 'saving');
 
 function take(answer) {
   items = answer.items;
   history = answer.history;
   waiting = answer.waiting;
+  const fresh = items.filter((i) => i.create && i.key !== 'new' && i.state !== 'saving' && !made.has(i.id));
+  for (const item of fresh) made.add(item.id);
   // The rest of the page is redrawn only when a change has moved on, not for every second counted.
   const now = JSON.stringify(items.map((i) => [i.id, i.state]));
   if (now !== seen) {
@@ -26,6 +38,7 @@ function take(answer) {
   }
   renderPending();
   watch();
+  if (fresh.length) created();
 }
 
 let timer;
@@ -38,7 +51,7 @@ function watch() {
 export const queue = async (changes, replaces) => take(await post('/api/pending', { changes, replaces }));
 export const startPending = () => get('/api/pending').then(take, watch);
 
-const what = (item) => (item.release ? `Release: ${item.release.from?.name ?? 'none'} → ${item.release.to?.name ?? 'none'}` : item.rename ? `Title: ${item.rename.to}` : item.sprint ? `To ${item.sprint.name}` : [
+const what = (item) => (item.create ? `New ${item.create.kind === 'change' ? 'Change' : item.create.type}: ${item.summary}` : item.release ? `Release: ${item.release.from?.name ?? 'none'} → ${item.release.to?.name ?? 'none'}` : item.rename ? `Title: ${item.rename.to}` : item.sprint ? `To ${item.sprint.name}` : [
   ...(item.to.status === item.from.status ? [] : [`${item.from.status} → ${item.to.status}`]),
   ...(item.to.id === item.from.id ? [] : [`${shortName(item.from.who)} → ${shortName(item.to.who)}`]),
 ].join(', '));
@@ -46,7 +59,7 @@ const what = (item) => (item.release ? `Release: ${item.release.from?.name ?? 'n
 const stateOf = (item) => {
   if (item.state === 'failed') return item.error;
   if (item.state === 'waiting') return 'Waiting its turn';
-  return waiting ? `Waiting for Jira’s limit, ${waiting}s` : 'Saving…';
+  return waiting ? `Waiting for Jira’s limit, ${waiting}s` : item.create ? 'Creating…' : 'Saving…';
 };
 
 const act = (label, run) => el('button', {
@@ -80,7 +93,7 @@ function dayOf(at) {
 
 // The same words as above, with each status wearing its colour.
 const past = (item) => {
-  if (item.release || item.rename || item.sprint || item.to.status === item.from.status) return [what(item)];
+  if (item.create || item.release || item.rename || item.sprint || item.to.status === item.from.status) return [what(item)];
   const status = (name) => [dot(stageOf({ status: name })), name];
   const given = item.to.id === item.from.id ? '' : `, ${shortName(item.from.who)} → ${shortName(item.to.who)}`;
   return [...status(item.from.status), ' → ', ...status(item.to.status), given];
@@ -126,7 +139,7 @@ export function renderPending() {
     ? [['saving', 'saving'], ['waiting', 'waiting'], ['failed', 'failed']]
       .filter(([state]) => count(state)).map(([state, word]) => `${count(state)} ${word}`).join(', ')
     : 'Nothing is waiting to be saved.';
-  const again = failed.filter((i) => !i.ask?.length);
+  const again = failed.filter((i) => !i.ask?.length && !i.unsure);
   $('pending-again').hidden = again.length < 2;
   $('pending-again').onclick = async () => { for (const item of again) await retry(item); };
   if (!failed.length) $('pending-error').textContent = '';
@@ -139,10 +152,15 @@ export function renderPending() {
   $('pending-list').replaceChildren(
     el('thead', {}, el('tr', {}, ...['Issue', 'Change', 'State', ''].map((h) => el('th', {}, h)))),
     el('tbody', {}, ...list.map((item) => el('tr', {},
-      el('td', {}, el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', title: item.summary }, item.key)),
-      el('td', {}, what(item)),
+      el('td', {}, item.key === 'new' ? el('span', { className: 'muted' }, 'new')
+        : el('a', { href: item.url, target: '_blank', rel: 'noopener noreferrer', title: item.summary }, item.key)),
+      el('td', { dir: 'auto' }, what(item)),
       el('td', { className: item.state === 'failed' ? 'bad' : 'muted' }, stateOf(item)),
       el('td', {},
-        ...(item.state === 'failed' ? [act('Try again', () => retry(item)), act('Remove', () => forget(item))] : []),
+        ...(item.state === 'failed' ? [
+          act(item.unsure ? 'Create again' : 'Try again', () => retry(item)),
+          ...(item.create?.kind === 'change' && item.key === 'new' && !item.unsure ? [act('Edit', async () => reopen(item))] : []),
+          act('Remove', () => forget(item)),
+        ] : []),
         ...(item.state === 'waiting' ? [act('Cancel', () => forget(item))] : []))))));
 }

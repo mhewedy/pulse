@@ -1,9 +1,9 @@
 // A new issue from a cell of the board: double-click its empty space, or use the "+". Nothing is
-// sent to Jira until "Create" is pressed.
+// sent to Jira until "Create" is pressed, and then by way of Pending.
 import { $, el, shortName } from './dom.js';
-import { post } from './api.js';
+import { queue, creating } from './pending.js';
 import { CREATE_IN, NEW_TYPE } from './rules.js';
-import { issues, setIssues, render } from './state.js';
+import { issues, render } from './state.js';
 
 // The one open form: { at, where, node, busy }. The board is redrawn every minute, so the same
 // node is put back each time, keeping what was typed.
@@ -45,30 +45,12 @@ function form(cell, made) {
     if (!summary) return say('Enter a title.', true);
     mine.busy = true;
     for (const control of [title, type, go, cancel]) control.disabled = true;
-    say('Creating…');
     keepType(type.value);
     const [project, sprint] = mine.where.split('/');
     try {
-      const issue = await post(`/api/project/${project}/sprint/${sprint}/issue`,
-        { type: type.value, summary, assignee: cell.id, status: cell.status });
-      // Shown at once; the next refresh replaces it with Jira's own copy.
-      if (issue.inSprint && issue.status && where() === mine.where && !issues.some((i) => i.key === issue.key)) {
-        setIssues([...issues, {
-          key: issue.key, url: issue.url, summary, type: type.value, subtask: false, parent: null, priority: '',
-          status: issue.status, assignee: cell.id ? cell.who : 'Unassigned', assigneeId: cell.id, assigneeKey: null,
-          updated: new Date().toISOString(), subtasks: [],
-        }]);
-        made();
-      }
-      mine.busy = false;
-      if (!issue.problem) {
-        if (draft === mine) draft = null;
-      } else {
-        say(`${issue.key} was created. ${issue.problem}`, true);
-        go.hidden = true;
-        cancel.textContent = 'Close';
-        cancel.disabled = false;
-      }
+      made();
+      await queue([{ create: { kind: 'task', project, sprint, type: type.value, title: summary, assignee: cell.id, status: cell.status } }]);
+      if (draft === mine) draft = null;
       render();
     } catch (e) {
       mine.busy = false;
@@ -83,6 +65,13 @@ function form(cell, made) {
 export function addNew(box, stack, cell, made) {
   if (!CREATE_IN.includes(cell.status)) return;
   if (draft && draft.where !== where()) draft = null;
+  // Those on their way to Jira, in the cell they were asked in.
+  for (const item of creating('task')) {
+    const { project, sprint, status, assignee } = item.create;
+    if (`${project}/${sprint}` !== where() || status !== cell.status || (cell.who && assignee !== cell.id)) continue;
+    stack.append(el('div', { className: `new ghost${item.state === 'failed' ? ' bad' : ''}` },
+      el('p', { dir: 'auto' }, item.summary), el('p', {}, item.state === 'failed' ? 'Not created. See Pending.' : 'Creating…')));
+  }
 
   if (draft?.at === cell.at) {
     const focused = draft.node.contains(document.activeElement) ? document.activeElement : null;

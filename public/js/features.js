@@ -9,7 +9,7 @@ const HIGH = new Set(['Blocker', 'Critical', 'Highest', 'High']);
 const OTHER = 'Other';
 
 // "Name: word, word" a line. A line without a colon names the feature by its own words.
-function parse(text) {
+export function parse(text) {
   return text.split('\n').map((line) => {
     const colon = line.indexOf(':');
     const name = (colon < 0 ? line : line.slice(0, colon)).trim();
@@ -21,7 +21,7 @@ function parse(text) {
 }
 
 // The feature the title names first; where two start at the same place, the longer words win.
-function featureOf(title, rules) {
+export function featureOf(title, rules) {
   let best = { name: OTHER, at: Infinity, length: 0 };
   for (const { name, patterns } of rules) {
     for (const pattern of patterns) {
