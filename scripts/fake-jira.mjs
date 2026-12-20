@@ -76,8 +76,10 @@ for (const i of issues) i.fields[SPRINT_FIELD] = [sprintText(24)];
 const dayFrom = (days) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
 const sprintRelease = { id: '32', name: 'Release 3.2', releaseDate: dayFrom(Number(process.env.FAKE_END_DAYS) || 16), released: false };
 const patch = { id: '311', name: 'Release 3.1.1', releaseDate: dayFrom(3), released: false };
+const old = { id: '30', name: 'Release 3.0', releaseDate: dayFrom(-20), released: true };
+const versions = [old, patch, sprintRelease];
 issues.filter((i) => ['Testing', 'Awaiting Release', 'Done'].includes(i.fields.status.name)).forEach((issue, n) => {
-  if (n % 9 !== 4) issue.fields.fixVersions = [n % 7 === 3 ? patch : sprintRelease];
+  if (n % 9 !== 4) issue.fields.fixVersions = [n % 7 === 3 ? patch : n % 11 === 5 ? old : sprintRelease];
 });
 const inSprint = new Set(issues.map((i) => i.key));
 
@@ -133,6 +135,20 @@ createServer(async (req, res) => {
     return send(204);
   }
 
+  if (pathname === '/rest/api/2/project/ORB/versions') return send(200, versions);
+  if (req.method === 'POST' && pathname === '/rest/api/2/version') {
+    // As for someone who does not administer the project.
+    if (body.name.includes('refuse')) return send(403, { errorMessages: ['You do not have permission to create versions.'] });
+    const made = { id: String(100 + versions.length), name: body.name, releaseDate: body.releaseDate, released: false };
+    versions.push(made);
+    return send(201, made);
+  }
+  const version = versions.find((v) => pathname === `/rest/api/2/version/${v.id}`);
+  if (version && req.method === 'PUT') {
+    Object.assign(version, body);
+    return send(200, version);
+  }
+
   const one = issues.find((i) => pathname === `/rest/api/2/issue/${i.key}` || pathname.startsWith(`/rest/api/2/issue/${i.key}/`));
   if (one) {
     if (req.method === 'GET') {
@@ -145,6 +161,13 @@ createServer(async (req, res) => {
     }
     if (req.method === 'PUT' && !pathname.endsWith('/assignee') && body?.fields?.summary) {
       one.fields.summary = body.fields.summary;
+      return send(204);
+    }
+    if (req.method === 'PUT' && body?.update?.fixVersions) {
+      for (const { add: joined, remove: left } of body.update.fixVersions) {
+        const held = (one.fields.fixVersions ?? []).filter((v) => v.id !== (joined ?? left).id);
+        one.fields.fixVersions = joined ? [...held, versions.find((v) => v.id === joined.id)] : held;
+      }
       return send(204);
     }
     if (req.method === 'PUT' && pathname.endsWith('/assignee')) {

@@ -38,7 +38,7 @@ function watch() {
 export const queue = async (changes, replaces) => take(await post('/api/pending', { changes, replaces }));
 export const startPending = () => get('/api/pending').then(take, watch);
 
-const what = (item) => (item.rename ? `Title: ${item.rename.to}` : item.sprint ? `To ${item.sprint.name}` : [
+const what = (item) => (item.release ? `Release: ${item.release.from?.name ?? 'none'} → ${item.release.to?.name ?? 'none'}` : item.rename ? `Title: ${item.rename.to}` : item.sprint ? `To ${item.sprint.name}` : [
   ...(item.to.status === item.from.status ? [] : [`${item.from.status} → ${item.to.status}`]),
   ...(item.to.id === item.from.id ? [] : [`${shortName(item.from.who)} → ${shortName(item.to.who)}`]),
 ].join(', '));
@@ -80,7 +80,7 @@ function dayOf(at) {
 
 // The same words as above, with each status wearing its colour.
 const past = (item) => {
-  if (item.rename || item.sprint || item.to.status === item.from.status) return [what(item)];
+  if (item.release || item.rename || item.sprint || item.to.status === item.from.status) return [what(item)];
   const status = (name) => [dot(stageOf({ status: name })), name];
   const given = item.to.id === item.from.id ? '' : `, ${shortName(item.from.who)} → ${shortName(item.to.who)}`;
   return [...status(item.from.status), ' → ', ...status(item.to.status), given];

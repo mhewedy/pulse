@@ -22,10 +22,16 @@ const ahead = ({ state, savedAt }) => state !== 'saved' || savedAt > readAt;
 export const saving = (issue) => issue.unsaved === 'waiting' || issue.unsaved === 'saving';
 
 function apply(issue, change) {
-  const { key, from, to, state, moved, sprint, rename } = change;
+  const { key, from, to, state, moved, sprint, rename, release } = change;
   if (key !== issue.key || !ahead(change)) return issue;
   // A new title shows at once; one Jira refused keeps its old title and is marked.
   if (rename) return state === 'failed' ? { ...issue, unsaved: state } : { ...issue, summary: rename.to, unsaved: state === 'saved' ? undefined : state };
+  if (release) {
+    if (state === 'failed') return { ...issue, unsaved: state };
+    const { from: left, to: joined } = release;
+    const versions = [...(issue.versions ?? []).filter((v) => v.id !== left?.id && v.id !== joined?.id), ...(joined ? [joined] : [])];
+    return { ...issue, versions, unsaved: state === 'saved' ? undefined : state };
+  }
   // One on its way out of the sprint is left out altogether; only a refused one is marked.
   if (sprint) return state === 'failed' ? { ...issue, unsaved: state } : issue;
   if (state === 'failed') return { ...issue, unsaved: state, ...(moved && issue.status === from.status ? { status: to.status } : {}) };

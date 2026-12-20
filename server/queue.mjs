@@ -1,9 +1,9 @@
-// Reassigns, status moves, new titles and moves to another sprint are saved here and sent to Jira one at a time, by the server. The page
+// Reassigns, status moves, new titles, changes of release and moves to another sprint are saved here and sent to Jira one at a time, by the server. The page
 // only adds to the queue and watches it, so closing it loses nothing.
 import { heldUntil } from './jira.mjs';
 import { connection } from './settings.mjs';
 import { pendingFor, addPending, updatePending, retryPending, removePending, claimPending, clearHistory, RECENT } from './db.mjs';
-import { moveStatus, assign, assignable, toSprint, rename } from './writes.mjs';
+import { moveStatus, assign, assignable, toSprint, rename, setRelease } from './writes.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
 
 // Left unsent this long, a change is not sent without being looked at again.
@@ -25,7 +25,7 @@ const reply = (res) => {
 };
 
 // Only what is needed, in the shapes expected. Returns null for anything else.
-function checked({ key, summary, url, from, to, move, sprint, rename: title } = {}) {
+function checked({ key, summary, url, from, to, move, sprint, rename: title, release } = {}) {
   const issue = { summary: String(summary ?? '').slice(0, 255), url: /^https?:\/\//.test(url) ? url : '' };
   const text = (value) => typeof value === 'string' && value.length <= 300;
   const person = (p) => p && text(p.who) && text(p.status) && (p.id === null || text(p.id));
@@ -34,6 +34,12 @@ function checked({ key, summary, url, from, to, move, sprint, rename: title } = 
     const now = String(title.to ?? '').replace(/\s+/g, ' ').trim();
     if (!now || now.length > 255 || now === issue.summary) return null;
     return { key, change: { ...issue, rename: { to: now } } };
+  }
+  if (release) {
+    const version = (v) => v === null || (v && /^\d{1,15}$/.test(v.id) && text(v.name));
+    const only = (v) => v && { id: v.id, name: v.name };
+    if (!version(release.from) || !version(release.to) || release.from?.id === release.to?.id) return null;
+    return { key, change: { ...issue, release: { from: only(release.from), to: only(release.to) } } };
   }
   if (sprint) {
     if (!/^(backlog|\d{1,10})$/.test(sprint.to) || !text(sprint.name)) return null;
@@ -99,15 +105,15 @@ async function sendToSprint(row, to) {
 
 // False when Jira is too busy, so the rest are left for later.
 async function send(row) {
-  const { from, to, move, sprint, rename: title } = JSON.parse(row.change);
+  const { from, to, move, sprint, rename: title, release } = JSON.parse(row.change);
   if (stale(row)) {
     fail(row, 'Not sent for over an hour. Check it, then press Try again.');
     return true;
   }
   if (sprint) return sendToSprint(row, sprint.to);
-  if (title) {
+  if (title || release) {
     try {
-      await rename(row.key, title.to);
+      await (title ? rename(row.key, title.to) : setRelease(row.key, release.from, release.to));
       updatePending(row.id, { state: 'saved', saved_at: Date.now() });
     } catch (e) {
       if (e.busy) {

@@ -208,6 +208,18 @@
   </div>
 </dialog>
 
+<dialog id="release-form" aria-labelledby="release-title">
+  <h2 id="release-title"></h2>
+  <label>Name<input id="release-name" type="text" maxlength="255" autocomplete="off"></label>
+  <label>Release date<input id="release-date" type="date"></label>
+  <label id="release-about-label">Description (optional)<input id="release-about" type="text" maxlength="1000" autocomplete="off"></label>
+  <p class="muted" id="release-status" role="status"></p>
+  <div class="actions">
+    <button type="button" class="plain" id="release-cancel">Cancel</button>
+    <button type="button" class="plain primary" id="release-save"></button>
+  </div>
+</dialog>
+
 <dialog id="drop" aria-labelledby="drop-title">
   <h2 id="drop-title"></h2>
   <div id="drop-change"></div>

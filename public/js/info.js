@@ -53,7 +53,7 @@ const ABOUT = {
     `Issues that never left Open in Jira\u2019s history are left out. Click a dot to open the issue.`,
   ],
   release: [
-    'Each fix version in the sprint has a card. The sprint release also counts every issue with no version yet.',
+    'Each fix version has a card; released ones are hidden until asked for. The sprint release also counts every issue with no version yet.',
     'The likely date is what is left, divided by the issues the sprint finished per working day over the last 5, in working days from today.',
     'Done means Awaiting Release or Done. Every issue counts the same, whatever its size. Test cases and other sprints are not counted.',
   ],

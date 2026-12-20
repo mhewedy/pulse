@@ -9,7 +9,7 @@ import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
 import { renderDetail } from './detail.js';
 import { renderBoard } from './board.js';
-import { renderRelease } from './release.js';
+import { renderRelease, forgetVersions } from './release.js';
 import { loadProject, refreshProject, renderProject } from './project.js';
 import { initSetup } from './setup.js';
 import { initInfo } from './info.js';
@@ -334,6 +334,7 @@ $('refresh').onclick = async () => {
   refreshing = true;
   button.disabled = true;
   if (!$('view-project').hidden) refreshProject();
+  forgetVersions();
   try {
     await load(true);
   } finally {

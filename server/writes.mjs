@@ -144,6 +144,35 @@ export async function rename(key, summary) {
   forgetIssues();
 }
 
+// Takes an issue out of one fix version and into another; either side may be none. Its other versions are kept.
+export async function setRelease(key, from, to) {
+  const ops = [...(from ? [{ remove: { id: from.id } }] : []), ...(to ? [{ add: { id: to.id } }] : [])];
+  const reply = await write('PUT', `/rest/api/2/issue/${key}`, { update: { fixVersions: ops } });
+  if (!reply.ok) await stopOn(reply);
+  console.log(`Changed the release of ${key}`);
+  forgetIssues();
+}
+
+// A new version, or a new name or date for one. Jira lets only project administrators do this, and says so.
+export async function saveVersion(req, res, project, id) {
+  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
+  const body = await readJson(req).catch(() => null);
+  const name = typeof body?.name === 'string' ? body.name.trim() : '';
+  const date = body?.releaseDate || '';
+  const about = typeof body?.description === 'string' ? body.description.trim().slice(0, 1000) : '';
+  if (!name || name.length > 255) return json(res, 400, { error: 'Enter a name of up to 255 characters.' });
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return json(res, 400, { error: 'That is not a date.' });
+  const fields = { name, ...(date ? { releaseDate: date } : {}) };
+  const reply = id
+    ? await write('PUT', `/rest/api/2/version/${id}`, fields)
+    : await write('POST', '/rest/api/2/version', { project, ...fields, ...(about ? { description: about } : {}) });
+  if (!reply.ok) return refused(res, reply);
+  const saved = await reply.json();
+  console.log(`${id ? 'Changed' : 'Created'} version ${name}`);
+  forgetIssues();
+  json(res, 200, { id: saved.id });
+}
+
 // A new issue on the sprint, for one person, moved to the status of the column it was asked in.
 // Once it exists, a later step that fails is reported beside its key, so it is not created twice.
 export async function createIssue(req, res, project, sprint) {

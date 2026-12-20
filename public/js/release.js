@@ -1,9 +1,12 @@
-// The Release tab: for each fix version in the sprint, whether it will make its date.
+// The Release tab: for each fix version, whether it will make its date; versions are made and edited here,
+// and issues moved between them.
 import { $, el, shortName } from './dom.js';
 import { WEEKEND, STUCK_AFTER, ORDER, phaseOf, stageOf, workDaysSince } from './rules.js';
 import { activity, issues, sprints, render } from './state.js';
 import { sprintPace, PACE_DAYS } from './trend.js';
 import { copyLink, WARM_AFTER } from './board.js';
+import { get, post, put } from './api.js';
+import { queue } from './pending.js';
 import { infoButton } from './info.js';
 
 const DAY = 86_400_000;
@@ -18,6 +21,31 @@ const PHASES = [['dev', 'Dev', 'var(--s1)'], ['qa', 'QA', 'var(--s3)'], ['done',
 // What was opened or closed by hand stays so through the refresh every minute.
 const toggled = new Map();
 let showLoose = false;
+let showReleased = false;
+// The ticked issues, each with the version of the card it was ticked on, or null.
+const picked = new Map();
+let target = ''; // the version chosen in the bar at the bottom: an id, or 'none'
+let known = { project: '', list: [], at: 0, error: '' }; // the project's versions, as Jira has them
+let reading = false;
+
+export const forgetVersions = () => { known.at = 0; };
+
+// Read only while the tab is open, and again when it has aged.
+async function readVersions(fresh = false) {
+  const project = $('project').value;
+  if (reading || $('view-release').hidden || !project) return;
+  const same = known.project === project;
+  if (!fresh && same && Date.now() - known.at < 300_000) return;
+  reading = true;
+  try {
+    const { data } = await get(`/api/project/${project}/versions${fresh || (same && !known.at) ? '?fresh' : ''}`);
+    known = { project, list: data, at: Date.now(), error: '' };
+  } catch (e) {
+    known = { project, list: same ? known.list : [], at: Date.now(), error: e.message };
+  }
+  reading = false;
+  render();
+}
 
 const startOfDay = (time) => new Date(time).setHours(0, 0, 0, 0);
 // Jira gives a release date as a day with no time, which is that day here, not in UTC.
@@ -47,7 +75,7 @@ function after(workingDays) {
 
 // The sprint's own release takes every issue with no version yet, as the version is set late.
 function releases(among) {
-  const found = new Map();
+  const found = new Map((known.project === $('project').value ? known.list : []).map((v) => [v.id, { ...v, tagged: [] }]));
   for (const issue of among) {
     for (const version of issue.versions ?? []) {
       if (!found.has(version.id)) found.set(version.id, { ...version, tagged: [] });
@@ -57,11 +85,15 @@ function releases(among) {
   const sprint = sprints.find((s) => String(s.id) === $('sprint').value);
   const end = sprint?.endDate ? startOfDay(sprint.endDate) : null;
   const all = [...found.values()].map((v) => ({ ...v, due: dayOf(v.releaseDate) }));
-  const dated = all.filter((v) => v.due !== null && (end === null || v.due >= end - NEAR_END));
+  // One already released takes no more issues.
+  const open = all.filter((v) => !v.released);
+  const dated = open.filter((v) => v.tagged.length && v.due !== null && (end === null || v.due >= end - NEAR_END));
   let main = end === null
     ? dated.sort((a, b) => b.due - a.due)[0]
     : dated.sort((a, b) => Math.abs(a.due - end) - Math.abs(b.due - end))[0];
-  main ??= all.filter((v) => v.due === null).sort((a, b) => b.tagged.length - a.tagged.length)[0];
+  main ??= open.filter((v) => v.due === null && v.tagged.length).sort((a, b) => b.tagged.length - a.tagged.length)[0];
+  // With nothing tagged yet, a version still empty that is due about when the sprint ends.
+  if (end !== null) main ??= open.filter((v) => v.due !== null && Math.abs(v.due - end) <= NEAR_END).sort((a, b) => Math.abs(a.due - end) - Math.abs(b.due - end))[0];
   if (!main) {
     main = { id: 'sprint', name: "This sprint's release", due: end, tagged: [], unnamed: true };
     all.push(main);
@@ -72,7 +104,8 @@ function releases(among) {
   return {
     loose: loose.filter((i) => phaseOf(i) !== 'dev'),
     list: all.map((v) => ({ ...v, issues: v.main ? [...v.tagged, ...loose] : v.tagged }))
-      .filter((v) => v.issues.length)
+      // Old versions nothing here belongs to are left out.
+      .filter((v) => v.issues.length || (!v.released && (v.due === null || v.due >= startOfDay(Date.now()))))
       .sort((a, b) => Boolean(b.main) - Boolean(a.main) || (a.due ?? Infinity) - (b.due ?? Infinity)),
   };
 }
@@ -102,17 +135,30 @@ function judge(release, left, pace) {
 
 const dot = (issue) => el('i', { className: 'dot', style: `background:var(--s${stageOf(issue)})` });
 
-function rows(list, since) {
+function rows(list, since, cardId) {
   return el('table', {}, el('tbody', {}, ...list.map((issue) => {
     const from = since.get(issue.key);
     const days = from === undefined || phaseOf(issue) === 'done' ? null : workDaysSince(from);
     const age = days === null || days <= WARM_AFTER ? 'muted' : days > STUCK_AFTER ? 'late' : 'warm';
-    return el('tr', {},
-      el('td', { className: 'key' }, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer' }, issue.key), copyLink(issue)),
+    const source = (issue.versions ?? []).find((v) => v.id === cardId) ?? null;
+    const tick = el('input', { type: 'checkbox', checked: picked.has(issue.key), ariaLabel: `Select ${issue.key}`, onchange: () => {
+      if (tick.checked) picked.set(issue.key, source);
+      else picked.delete(issue.key);
+      render();
+    } });
+    return el('tr', { className: picked.has(issue.key) ? 'on' : '', draggable: true, ondragstart: (event) => {
+      if (!picked.has(issue.key)) picked.set(issue.key, source);
+      event.dataTransfer.setData('text/pulse-release', issue.key);
+      event.dataTransfer.effectAllowed = 'move';
+    } },
+      el('td', { className: 'c-pick' }, tick),
+      el('td', { className: 'c-key' }, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer' }, issue.key), copyLink(issue)),
       el('td', { dir: 'auto' }, issue.summary),
-      el('td', { className: 'who' }, shortName(issue.assignee)),
-      el('td', { className: 'at' }, dot(issue), issue.status),
-      el('td', { className: `age ${age}` }, days === null ? '' : `${days}d in status`));
+      el('td', { className: 'c-tag' }, ...(issue.versions?.length ? [] : [el('span', {}, 'not tagged')]),
+        ...(issue.unsaved ? [el('span', {}, issue.unsaved === 'failed' ? 'not saved' : 'saving…')] : [])),
+      el('td', { className: 'c-who' }, shortName(issue.assignee)),
+      el('td', { className: 'c-at' }, dot(issue), issue.status),
+      el('td', { className: `c-age ${age}` }, days === null ? '' : `${days}d in status`));
   })));
 }
 
@@ -121,7 +167,7 @@ function card(release, pace, since) {
   for (const issue of release.issues) counts[phaseOf(issue)]++;
   const total = release.issues.length;
   const left = total - counts.done;
-  const verdict = judge(release, left, pace);
+  const verdict = total ? judge(release, left, pace) : { text: 'Empty', tone: 'none', under: '' };
   const open = toggled.get(release.id) ?? Boolean(release.main);
   const flip = (id, was) => () => { toggled.set(id, !was); render(); };
 
@@ -132,6 +178,7 @@ function card(release, pace, since) {
   const words = [`${counts.done} of ${total} done`,
     ...(counts.qa ? [`${counts.qa} with QA`] : []),
     ...(counts.dev ? [`${counts.dev} with Dev${notStarted ? ` (${notStarted} not started)` : ''}`] : [])].join(' · ');
+  const said = total ? words : 'No issues in this sprint yet';
   const tagged = release.tagged.length;
   const from = !release.main ? `Only issues tagged ${release.name}`
     : release.unnamed ? 'No issue has a fix version yet, so all are counted'
@@ -145,24 +192,28 @@ function card(release, pace, since) {
   const allId = `${release.id}:all`;
   const all = toggled.get(allId) ?? false;
 
-  return el('section', { className: 'card release' },
+  const box = el('section', { className: 'card release' },
     el('div', { className: 'release-top' },
       el('div', {},
         el('h3', {}, el('button', { type: 'button', ariaExpanded: String(open), onclick: flip(release.id, open) },
           el('span', { className: 'muted' }, open ? '▾' : '▸'), ` ${release.name}`)),
         ...(release.main && !release.unnamed ? [el('div', { className: 'muted' }, 'The sprint release')] : []),
-        el('div', { className: 'muted' }, when)),
+        el('div', { className: 'muted' }, when, ...(release.unnamed || release.released ? [] : [' · ',
+          el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]))),
       el('div', {},
-        el('div', { className: 'progress', role: 'img', ariaLabel: words }, ...PHASES.filter(([key]) => counts[key]).map(([key, name, tone]) =>
+        el('div', { className: 'progress', role: 'img', ariaLabel: said }, ...PHASES.filter(([key]) => counts[key]).map(([key, name, tone]) =>
           el('i', { style: `flex:${counts[key]};background:${tone}`, title: `${name}: ${counts[key]}` }))),
-        el('div', { className: 'muted' }, words),
-        ...(from ? [el('div', { className: 'muted' }, from)] : [])),
+        el('div', { className: 'muted' }, said),
+        ...(from && total ? [el('div', { className: 'muted' }, from)] : []),
+        ...(release.main && !release.unnamed && release.untagged ? [el('button', { type: 'button', className: 'link', onclick: () => {
+          review(shipped().filter((i) => !i.versions?.length).map((issue) => ({ issue, from: null })), release);
+        } }, `Tag all ${release.untagged} as ${release.name}`)] : [])),
       el('div', { className: 'release-verdict' },
         el('span', { className: `verdict ${verdict.tone}` }, verdict.text),
         el('div', { className: 'muted' }, verdict.under))),
     ...(open ? [
       ...(verdict.why ? [el('p', { className: 'muted why' }, verdict.why)] : []),
-      ...(unfinished.length ? [rows(all ? unfinished : unfinished.slice(0, FIRST), since)] : []),
+      ...(unfinished.length ? [rows(all ? unfinished : unfinished.slice(0, FIRST), since, release.id)] : []),
       ...(unfinished.length > FIRST ? [
         el('button', { type: 'button', className: 'link more', ariaExpanded: String(all), onclick: flip(allId, all) },
           all ? 'Show fewer' : `Show ${unfinished.length - FIRST} more not done`),
@@ -170,9 +221,110 @@ function card(release, pace, since) {
       ...(finished.length ? [
         el('button', { type: 'button', className: 'link more', ariaExpanded: String(doneOpen), onclick: flip(doneId, doneOpen) },
           `${doneOpen ? 'Hide' : 'Show'} ${finished.length} done`),
-        ...(doneOpen ? [rows(finished, since)] : []),
+        ...(doneOpen ? [rows(finished, since, release.id)] : []),
       ] : []),
     ] : []));
+  if (!release.unnamed && !release.released) dropOn(box, release);
+  return box;
+}
+
+// A card takes the dragged issues, after the same review as the bar at the bottom.
+function dropOn(box, version) {
+  const ours = (event) => event.dataTransfer.types.includes('text/pulse-release');
+  box.ondragover = (event) => {
+    if (!ours(event)) return;
+    event.preventDefault();
+    box.classList.add('over');
+  };
+  box.ondragleave = (event) => { if (!box.contains(event.relatedTarget)) box.classList.remove('over'); };
+  box.ondrop = (event) => {
+    if (!ours(event)) return;
+    event.preventDefault();
+    box.classList.remove('over');
+    review(chosen(), version);
+  };
+}
+
+const chosen = () => {
+  const by = new Map(shipped().map((i) => [i.key, i]));
+  return [...picked].filter(([key]) => by.has(key)).map(([key, from]) => ({ issue: by.get(key), from }));
+};
+
+// What will change, shown before it goes to the queue. to is null for no release.
+function review(list, to) {
+  // Those that would not change are left out.
+  const moves = list.filter(({ issue, from }) => (to ? from?.id !== to.id && !(issue.versions ?? []).some((v) => v.id === to.id) : from));
+  const count = `${moves.length} issue${moves.length === 1 ? '' : 's'}`;
+  $('send-title').textContent = to ? `Move ${count} to ${to.name}` : `Take ${count} out of the release`;
+  $('send-status').textContent = moves.length ? 'They go to Pending and are saved to Jira one at a time.' : 'Nothing to change.';
+  $('send-list').replaceChildren(...moves.map(({ issue, from }) => el('div', { className: 'item' }, el('div', {},
+    el('div', {}, el('a', { href: issue.url, target: '_blank', rel: 'noopener noreferrer' }, issue.key), ' ', el('span', { dir: 'auto' }, issue.summary)),
+    el('div', { className: 'muted' }, `${from?.name ?? 'No fix version'} → ${to?.name ?? 'No fix version'}`)))));
+  $('send-go').disabled = !moves.length;
+  $('send-go').textContent = `Move ${moves.length}`;
+  $('send-go').onclick = async () => {
+    $('send-go').disabled = true;
+    const only = (v) => v && { id: v.id, name: v.name };
+    const changes = moves.map(({ issue, from }) => ({ key: issue.key, summary: issue.summary, url: issue.url, release: { from: only(from), to: only(to) } }));
+    try {
+      for (let n = 0; n < changes.length; n += 50) await queue(changes.slice(n, n + 50));
+      picked.clear();
+      $('send').close();
+      render();
+    } catch (e) {
+      $('send-go').disabled = false;
+      $('send-status').textContent = `Not saved. ${e.message}`;
+    }
+  };
+  $('send').showModal();
+}
+
+// The box for a new version, or for the name and date of one.
+function openForm(version) {
+  $('release-title').textContent = version ? 'Edit release' : 'New release';
+  $('release-name').value = version?.name ?? '';
+  $('release-date').value = version?.releaseDate ?? '';
+  $('release-about').value = '';
+  $('release-about-label').hidden = Boolean(version);
+  $('release-status').textContent = `Saved to Jira straight away, in project ${$('project').value}.`;
+  $('release-save').textContent = version ? 'Save' : 'Create release';
+  $('release-save').disabled = false;
+  $('release-save').onclick = async () => {
+    $('release-save').disabled = true;
+    const value = { name: $('release-name').value, releaseDate: $('release-date').value, description: $('release-about').value };
+    const path = `/api/project/${$('project').value}/versions`;
+    try {
+      const { id } = version ? await put(`${path}/${version.id}`, value) : await post(path, value);
+      if (!version && picked.size) target = id;
+      $('release-form').close();
+      await readVersions(true);
+    } catch (e) {
+      $('release-save').disabled = false;
+      $('release-status').textContent = `Not saved. ${e.message}`;
+    }
+  };
+  $('release-form').showModal();
+}
+
+$('release-cancel').onclick = () => $('release-form').close();
+
+// The bar that moves what is ticked.
+function bar(versions) {
+  const choices = versions.filter((v) => !v.released && !v.unnamed);
+  if (target !== 'none' && !choices.some((v) => v.id === target)) target = choices[0]?.id ?? 'none';
+  const select = el('select', { ariaLabel: 'Move to', onchange: () => {
+    if (select.value !== 'new') return void (target = select.value);
+    select.value = target;
+    openForm();
+  } },
+    ...choices.map((v) => el('option', { value: v.id }, v.name)),
+    el('option', { value: 'none' }, 'No release'),
+    el('option', { value: 'new' }, '+ New release…'));
+  select.value = target;
+  return el('div', { className: 'move-bar' },
+    el('strong', {}, `${picked.size} selected`), 'Move to', select,
+    el('button', { type: 'button', className: 'plain primary', onclick: () => review(chosen(), choices.find((v) => v.id === target) ?? null) }, 'Review move'),
+    el('button', { type: 'button', className: 'plain', onclick: () => { picked.clear(); render(); } }, 'Clear'));
 }
 
 // Jira's own search for the issues the warning counts, to open or to send on.
@@ -185,19 +337,26 @@ function searchUrl(issue) {
 export function renderRelease() {
   const body = $('release-body');
   const among = shipped();
-  if (!among.length) {
-    body.replaceChildren(el('p', { className: 'muted' }, 'This sprint has no issues for a release.'));
-    return;
-  }
+  readVersions();
+  // What has left the sprint is no longer ticked.
+  const here = new Set(among.map((i) => i.key));
+  for (const key of picked.keys()) if (!here.has(key)) picked.delete(key);
   // Until the history arrives the pace is unknown, which is not the same as there being none.
   const pace = activity ? sprintPace(new Set(among.map((i) => i.key))) : undefined;
   const since = new Map((activity ?? []).map((a) => [a.key, a.since]));
   const { list, loose } = releases(among);
+  const released = list.filter((v) => v.released);
   body.replaceChildren(
-    el('div', { className: 'release-keys muted' },
+    el('div', { className: 'release-head' },
+      el('button', { type: 'button', className: 'plain primary', onclick: () => openForm() }, '+ New release'),
+      el('div', { className: 'release-keys muted' },
       ...PHASES.map(([, name, tone]) => el('span', {}, el('i', { style: `background:${tone}` }), name)),
-      infoButton('release')),
-    ...list.map((release) => card(release, pace, since)),
+      infoButton('release'))),
+    ...(known.error ? [el('p', { className: 'muted' }, `The list of versions could not be read. ${known.error}`)] : []),
+    ...list.filter((v) => !v.released).map((release) => card(release, pace, since)),
+    ...(released.length ? [el('button', { type: 'button', className: 'link show-released', ariaExpanded: String(showReleased), onclick: () => { showReleased = !showReleased; render(); } },
+      `${showReleased ? '▾ Hide' : '▸ Show'} ${released.length} released`)] : []),
+    ...(showReleased ? released.map((release) => card(release, pace, since)) : []),
     ...(loose.length ? [el('section', { className: 'card release' },
       el('div', { className: 'loose' },
         el('span', { className: 'verdict risk' }, `⚠ ${loose.length === 1 ? '1 issue is' : `${loose.length} issues are`} in Deployment or later with no fix version`),
@@ -206,6 +365,7 @@ export function renderRelease() {
             showLoose ? 'Hide them' : 'Show them'),
           el('a', { className: 'link', href: searchUrl(loose[0]), target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗'),
           copyLink({ key: 'this search', url: searchUrl(loose[0]) }))),
-      ...(showLoose ? [rows(loose, since)] : []))] : []),
-    el('p', { className: 'muted release-note' }, "Counts and forecasts cover only this sprint's issues, without test cases."));
+      ...(showLoose ? [rows(loose, since, null)] : []))] : []),
+    el('p', { className: 'muted release-note' }, "Counts and forecasts cover only this sprint's issues, without test cases."),
+    ...(picked.size ? [bar(list)] : []));
 }

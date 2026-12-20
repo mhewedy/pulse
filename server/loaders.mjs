@@ -78,6 +78,12 @@ export async function loadIssues(project, sprintId) {
   }));
 }
 
+// The project's versions, the archived ones left out.
+export async function loadVersions(project) {
+  const all = await jira(`/rest/api/2/project/${project}/versions`);
+  return all.filter((v) => !v.archived).map(({ id, name, releaseDate, released }) => ({ id, name, releaseDate: releaseDate ?? null, released: Boolean(released) }));
+}
+
 export async function loadUser(username) {
   const user = await jira(`/rest/api/2/user?username=${encodeURIComponent(username)}`);
   const jql = encodeURIComponent(`assignee = ${JSON.stringify(username)} AND statusCategory != Done`);
