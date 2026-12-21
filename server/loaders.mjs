@@ -154,6 +154,22 @@ const pickedIn = (had) => {
   return one?.child ? `${one.id}:${one.child.id}` : one?.id;
 };
 
+// What an issue holds in a field, as the form's own box takes it; empty when the box cannot show it.
+function heldIn(ask, had) {
+  if (had === null || had === undefined) return '';
+  if (ask.choices) {
+    const id = pickedIn(had);
+    return ask.choices.some((c) => c.id === id) ? id : '';
+  }
+  if (ask.kind === 'objects') return [had].flat().filter((v) => typeof v === 'string').join(', ');
+  if (ask.kind === 'datetime') {
+    // Jira's time with its zone, as the local time the box shows.
+    const at = new Date(had);
+    return Number.isNaN(at.getTime()) ? '' : new Date(at - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  }
+  return ['text', 'textarea', 'date', 'number'].includes(ask.kind) && typeof had !== 'object' ? String(had) : '';
+}
+
 // What a field starts with: what the last Change had, where that is a choice rather than something written.
 function startWith(ask, had) {
   if (ask.kind === 'objects') return [had].flat().filter((v) => typeof v === 'string').join(', ');
@@ -284,14 +300,11 @@ export async function loadChangeMoves(key, status) {
     const all = Object.entries(fields).map(([field, f]) => ({ ask: askNew(field, f) ?? askFor(field, f), required: Boolean(f.required && !f.hasDefaultValue) }));
     return { id, name, to: to.name, inJira: all.some((a) => a.required && !a.ask), fields: all.filter((a) => a.ask).map((a) => ({ ...a.ask, required: a.required })) };
   });
-  // A choice the Change already has starts picked, so a required one is not asked for twice.
-  const picks = new Set(moves.flatMap((m) => m.fields.filter((f) => f.choices).map((f) => f.id)));
-  if (picks.size) {
-    const { fields } = await jira(`/rest/api/2/issue/${key}?fields=${[...picks].join(',')}`, -6, 120_000);
-    for (const ask of moves.flatMap((m) => m.fields)) {
-      const had = ask.choices && pickedIn(fields[ask.id]);
-      if (ask.required && ask.choices?.some((c) => c.id === had)) ask.value = had;
-    }
+  // What the Change holds already is filled in.
+  const ids = new Set(moves.flatMap((m) => m.fields.map((f) => f.id)));
+  if (ids.size) {
+    const { fields } = await jira(`/rest/api/2/issue/${key}?fields=${[...ids].join(',')}`, -6, 120_000);
+    for (const ask of moves.flatMap((m) => m.fields)) ask.value = heldIn(ask, fields[ask.id]);
   }
   for (const ask of moves.flatMap((m) => m.fields)) {
     // Without the list the field can still be typed, so a failure here is not one for the move.

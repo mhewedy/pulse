@@ -170,6 +170,8 @@ createServer(async (req, res) => {
     const made = add(body.fields.summary, 'Change', 'Open', null);
     made.fields.description = body.fields.description;
     console.log('CHANGE', JSON.stringify(body.fields));
+    // Some of what its later moves show is filled in already.
+    Object.assign(made.fields, { customfield_31: 'store:store-web:master', customfield_32: { id: '2' }, customfield_33: '2026-12-17T16:19:00.000+0300', customfield_34: { id: '42', child: { id: '44' } } });
     // As after a deployment; a Frontend one has not had it yet.
     if (!body.fields.summary.includes('Frontend')) {
       Object.assign(made.fields, { customfield_90: '33700001', customfield_91: '[82|https://ci.example.com/job/store-api/82]', customfield_92: 'Done' });

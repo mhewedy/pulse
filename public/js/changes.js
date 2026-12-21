@@ -153,9 +153,10 @@ async function openMove(change) {
   // "typed" is what had been filled in, when the fields are drawn a second time.
   const entryFor = (field, typed) => {
     // A list of what was used before, which gives way to a box for anything else.
-    const listed = field.suggest?.length && (!typed || field.suggest.includes(typed));
+    const had = typed || (field.value ?? '');
+    const listed = field.suggest?.length && (!had || field.suggest.includes(had));
     const input = control(listed ? { ...field, choices: [...field.suggest.map((v) => ({ id: v, name: v })), { id: other, name: 'Other…' }] } : field);
-    input.value = typed || (field.value ?? '');
+    input.value = had;
     const entry = { field, input };
     if (listed) {
       input.onchange = () => {
@@ -174,7 +175,7 @@ async function openMove(change) {
     const row = ({ field, input }) => el('div', { className: 'change-row' }, el('span', {}, field.required ? `${field.name} *` : field.name), input);
     const rest = inputs.filter((i) => !i.field.required);
     $('move-rows').replaceChildren(...inputs.filter((i) => i.field.required).map(row),
-      ...(rest.length ? [el('p', { className: 'muted' }, 'Optional. What is left blank stays as it is.'), ...rest.map(row)] : []));
+      ...(rest.length ? [el('p', { className: 'muted' }, 'Optional. Filled with what the Change has; only what you alter is sent.'), ...rest.map(row)] : []));
     $('move-warn').hidden = !/deploy/i.test(move?.name ?? '');
     save.textContent = move ? `Move to ${move.to}` : 'Move';
     say();
@@ -210,7 +211,9 @@ async function openMove(change) {
     const move = moves.find((m) => m.id === pick.value);
     save.disabled = true;
     const at = { who: change.assignee, id: change.assigneeId, status: change.status };
-    const extra = Object.fromEntries(inputs.filter((i) => i.input.value.trim()).map((i) => [i.field.id, i.input.value]));
+    // What the Change already has is not written back to it, unless the move insists on the field.
+    const extra = Object.fromEntries(inputs.filter((i) => i.input.value.trim() && (i.field.required || i.input.value !== i.field.value))
+      .map((i) => [i.field.id, i.input.value]));
     try {
       await queue([{ key: change.key, summary: change.summary, url: change.url, from: at, to: { ...at, status: move.to }, move: { id: move.id, extra } }]);
       $('change-move').close();
