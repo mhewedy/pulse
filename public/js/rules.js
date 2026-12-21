@@ -20,8 +20,11 @@ export const FORBIDDEN = {
   QA: ['Open', 'In Progress', 'Development', 'Code Review'],
 };
 
+// A test case is QA's own work in any status, so who holds it follows no rule.
+export const misplaced = (issue, role, status) => issue.type !== 'Test Case' && Boolean(FORBIDDEN[role]?.includes(status));
+
 // Flagged: nobody has it, or its holder's role should not have it in this status.
-export const breaksRule = (issue) => !issue.assigneeId || (FORBIDDEN[tags[issue.assigneeId]?.role]?.includes(issue.status) ?? false);
+export const breaksRule = (issue) => !issue.assigneeId || misplaced(issue, tags[issue.assigneeId]?.role, issue.status);
 
 export const stageOf = (issue) => {
   const known = STAGES.findIndex((s) => s.statuses.includes(issue.status));

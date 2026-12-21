@@ -2,7 +2,7 @@
 // A drop changes nothing by itself; only the button in the box that opens does.
 import { $, el, dot, shortName, avatar } from './dom.js';
 import { movesAtOnce } from './api.js';
-import { FORBIDDEN, stageOf } from './rules.js';
+import { misplaced, stageOf } from './rules.js';
 import { issues, tags, saving } from './state.js';
 import { queue } from './pending.js';
 
@@ -163,7 +163,7 @@ export async function openDrop(from, to, refusal) {
     $('drop-extra').oninput = update;
 
     const movable = rows.filter((r) => !r.blocked).length;
-    $('drop-warn').hidden = !FORBIDDEN[role]?.includes(to.status);
+    $('drop-warn').hidden = !list.some((i) => misplaced(i, role, to.status));
     $('drop-warn').textContent = `Note: a ${role} is not expected to hold ${to.status}.`;
     $('drop-status').textContent = movable ? '' : 'None of these can be changed from here.';
     $('drop-list').replaceChildren(...rows.map((r) => el('div', { className: r.blocked ? 'item off' : 'item' },
