@@ -1,6 +1,6 @@
 // Dragging a number in the table, or a card on the board: pick the issues, then move and reassign them.
 // A drop changes nothing by itself; only the button in the box that opens does.
-import { $, el, dot, shortName, avatar } from './dom.js';
+import { $, el, dot, shortName, avatar, focusWhenReady } from './dom.js';
 import { movesAtOnce } from './api.js';
 import { misplaced, stageOf } from './rules.js';
 import { issues, tags, saving } from './state.js';
@@ -74,6 +74,9 @@ export async function openDrop(from, to, refusal) {
   $('drop-go').hidden = true;
   $('drop-close').textContent = 'Cancel';
   $('drop').showModal();
+  // Not on Cancel, or Enter would close the box while it is still reading.
+  $('drop').tabIndex = -1;
+  $('drop').focus();
 
   // The server only assigns to people you have tagged.
   if (assigning && !role) {
@@ -175,6 +178,7 @@ export async function openDrop(from, to, refusal) {
         r.note))));
     $('drop-go').hidden = !movable;
     update();
+    focusWhenReady($('drop'), $('drop-go').disabled && !$('drop-resolution-label').hidden ? resolution : $('drop-go'));
     $('drop-go').onclick = () => send(chosen(), { from, to, moving, replaces: refusal?.id });
     // Tried again after a refusal: what Jira wants is asked for.
     if (refusal) {

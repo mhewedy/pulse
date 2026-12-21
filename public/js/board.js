@@ -95,9 +95,15 @@ function card(issue, since, showWho) {
       }, '⚠')] : []),
       ...(issue.unsaved ? [el('span', { className: `unsaved ${issue.unsaved}` }, issue.unsaved === 'failed' ? 'not saved' : 'saving…')] : []),
       el('span', { className: `days${age}`, title: 'Working days in this status' }, days === null ? '' : `${days}d`)));
+  box.dataset.key = issue.key;
   const open = (event) => { if (!event.target.closest('a, button, input')) openCard(issue); };
   box.onclick = open;
-  box.onkeydown = (event) => { if (event.key === 'Enter') open(event); };
+  box.onkeydown = (event) => {
+    if (event.key !== 'Enter') return;
+    // Or the same press would go on to the box it opens.
+    if (event.target === box) event.preventDefault();
+    open(event);
+  };
   draggable(box, { ...held(issue), keys: [issue.key] });
   return box;
 }

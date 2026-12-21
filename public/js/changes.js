@@ -1,6 +1,6 @@
 // The Changes of a release: issues of the type "Change" in its fix version. The version is the whole
 // link: the tasks in a Change are those that have the same one.
-import { $, el, shortName } from './dom.js';
+import { $, el, shortName, focusWhenReady } from './dom.js';
 import { plural, many, askFeatures, hideFeatures } from './summary.js';
 import { get, put } from './api.js';
 import { queue, creating, onReopen } from './pending.js';
@@ -139,6 +139,8 @@ async function openMove(change) {
   save.disabled = true;
   status.textContent = 'Reading the moves Jira allows…';
   $('change-move').showModal();
+  $('change-move').tabIndex = -1;
+  $('change-move').focus();
 
   let moves = [];
   let inputs = [];
@@ -190,6 +192,7 @@ async function openMove(change) {
     pick.value = moves.some((m) => m.id === picked) ? picked : '';
     $('move-pick-row').hidden = !moves.length;
     draw(kept);
+    focusWhenReady($('change-move'), pick);
   };
   pick.value = '';
   pick.onchange = () => draw();
@@ -285,6 +288,10 @@ async function openChange(release, changes, change, saved, refused) {
   status.textContent = change ? 'Saved to Jira straight away.' : 'Reading what Jira asks for in a Change…';
   $('change-form').classList.remove('multi');
   $('change-form').showModal();
+  // Not on Cancel, or Enter would close the box while it is still reading.
+  $('change-form').tabIndex = -1;
+  $('change-form').focus();
+  const first = () => focusWhenReady($('change-form'), body.querySelector('input, textarea, select'));
 
   let count = 1;
   let rows = []; // the summary, the content, then Jira's fields
@@ -345,6 +352,7 @@ async function openChange(release, changes, change, saved, refused) {
     rewrite.onclick = rewriteWith(listOf);
     save.disabled = false;
     draw();
+    first();
   };
 
   if (change) {
@@ -393,6 +401,7 @@ async function openChange(release, changes, change, saved, refused) {
     button.onclick = () => { count = Number(button.dataset.count); draw(); };
   }
   status.textContent = `Goes to project ${project} through Pending, with fix version ${release.name}.`;
+  first();
   show();
 
   save.onclick = async () => {

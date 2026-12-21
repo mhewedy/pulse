@@ -1,5 +1,5 @@
 // The ⚠ popup: fix an issue by reassigning it or moving its status.
-import { $, el, shortName, avatar } from './dom.js';
+import { $, el, shortName, avatar, focusWhenReady } from './dom.js';
 import { get, movesFor } from './api.js';
 import { ORDER, FORBIDDEN, breaksRule, behindSubtasks, flagged } from './rules.js';
 import { issues, members, tags, saving } from './state.js';
@@ -91,6 +91,8 @@ export async function openSuggestion(who, status) {
   $('suggest-go').hidden = true;
   $('suggest-status').textContent = 'Reading issue history and allowed moves…';
   $('suggest').showModal();
+  $('suggest').tabIndex = -1;
+  $('suggest').focus();
 
   const history = {};
   const problems = [];
@@ -123,6 +125,7 @@ export async function openSuggestion(who, status) {
   $('suggest-go').hidden = !rows.some((r) => !r.box.disabled);
   $('suggest-go').onclick = () => save(ticked().map((r) => r.change()));
   ready();
+  focusWhenReady($('suggest'), $('suggest-go'));
 }
 
 // Hands the ticked changes to the queue and closes; the Pending tab follows them from there.

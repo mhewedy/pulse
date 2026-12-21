@@ -13,11 +13,13 @@ import { renderRelease, forgetVersions } from './release.js';
 import { loadProject, refreshProject, renderProject } from './project.js';
 import { initSetup } from './setup.js';
 import { initInfo } from './info.js';
+import { initKeys } from './keys.js';
 import { busy, startPending, renderPending, onCreated } from './pending.js';
 import { param, setParams } from './url.js';
 import { openSprintForm, sprintOptions, NEW_SPRINT } from './sprint.js';
 
 initInfo();
+initKeys();
 
 // Added last, so it is not what a popup puts the focus on.
 for (const dialog of document.querySelectorAll('dialog')) {

@@ -1,4 +1,10 @@
 // Small helpers for building the page.
+// Once a box is ready, Enter should go to what comes next, unless the focus was moved meanwhile.
+export function focusWhenReady(dialog, control) {
+  const at = document.activeElement;
+  if (at === document.body || at === dialog || /-(close|cancel)$/.test(at?.id ?? '')) control?.focus();
+}
+
 export const $ = (id) => document.getElementById(id);
 
 // Builds elements with text nodes only, so Jira text is never parsed as HTML.
