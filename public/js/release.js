@@ -325,6 +325,7 @@ function card(release, pace, since) {
         el('span', { className: 'muted' }, when, ...(release.unnamed || release.released ? [] : [' · ',
           el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]))),
       el('div', { className: 'release-verdict' },
+        ...(release.unnamed || release.released ? [] : [el('button', { type: 'button', className: 'plain', onclick: () => addTasks(release) }, '+ Add tasks')]),
         // Its page in Jira, which lists everything in it.
         ...(release.url ? [el('a', { className: 'link', href: release.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗')] : []),
         ...mrf,
@@ -423,7 +424,7 @@ const chosen = () => {
 };
 
 // What will change, shown before it goes to the queue. to is null for no release.
-function review(list, to) {
+function review(list, to, sent) {
   // Those that would not change are left out.
   const moves = list.filter(({ issue, from }) => (to ? from?.id !== to.id && !(issue.versions ?? []).some((v) => v.id === to.id) : from));
   const count = `${moves.length} issue${moves.length === 1 ? '' : 's'}`;
@@ -442,6 +443,7 @@ function review(list, to) {
       for (let n = 0; n < changes.length; n += 50) await queue(changes.slice(n, n + 50));
       picked.clear();
       $('send').close();
+      sent?.();
       render();
     } catch (e) {
       $('send-go').disabled = false;
@@ -450,6 +452,74 @@ function review(list, to) {
   };
   $('send').showModal();
 }
+
+// Picking what goes into a release: the sprint's issues with no fix version, and those in another
+// release not yet out. Ticks survive a cancelled review.
+function addTasks(release) {
+  const open = new Set((known.project === $('project').value ? known.list : []).filter((v) => !v.released).map((v) => v.id));
+  const free = shipped().filter((i) => !i.versions?.length).map((issue) => ({ issue, from: null }));
+  const taken = [...shipped(), ...outside()].filter((i) => !(i.versions ?? []).some((v) => v.id === release.id))
+    .flatMap((issue) => {
+      const from = (issue.versions ?? []).find((v) => open.has(v.id));
+      return from ? [{ issue, from }] : [];
+    });
+  const ticked = new Set();
+  const go = $('add-go');
+  const count = () => {
+    go.disabled = !ticked.size;
+    $('add-count').textContent = `${ticked.size} ticked`;
+  };
+  const row = (move) => {
+    const { issue, from } = move;
+    const tick = el('input', { type: 'checkbox', onchange: () => {
+      if (tick.checked) ticked.add(move);
+      else ticked.delete(move);
+      count();
+    } });
+    const node = el('label', { className: 'pick' }, tick, el('b', {}, issue.key), el('span', { dir: 'auto' }, issue.summary),
+      el('span', { className: 'muted' }, from ? from.name : issue.status));
+    node.dataset.text = [issue.key, issue.summary, shortName(issue.assignee), issue.status, from?.name ?? ''].join(' ').toLowerCase();
+    return node;
+  };
+  const groups = [[`No fix version · ${sprintOnScreen()?.name}`, free], ['In another release', taken]]
+    .filter(([, list]) => list.length).map(([name, list]) => el('section', {}, el('h4', {}, name), ...list.map(row)));
+  $('add-title').textContent = `Add tasks to ${release.name}`;
+  $('add-list').replaceChildren(...groups, el('p', { className: 'muted', id: 'add-none', hidden: groups.length > 0 }, 'Nothing to add.'));
+  const filter = $('add-filter');
+  filter.value = '';
+  filter.oninput = () => {
+    const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const group of groups) {
+      const rows = [...group.querySelectorAll('.pick')];
+      for (const node of rows) node.hidden = !words.every((w) => node.dataset.text.includes(w));
+      group.hidden = rows.every((node) => node.hidden);
+    }
+    $('add-none').textContent = 'Nothing matches.';
+    $('add-none').hidden = groups.some((g) => !g.hidden);
+  };
+  go.onclick = () => review([...ticked], release, () => $('add-tasks').close());
+  count();
+  $('add-tasks').showModal();
+  filter.focus();
+}
+
+// Up and down walk the list; typing on a row goes back to the filter.
+$('add-tasks').onkeydown = (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const filter = $('add-filter');
+  const ticks = [...$('add-list').querySelectorAll('.pick input')].filter((i) => i.checkVisibility());
+  const at = ticks.indexOf(event.target);
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (at < 0 && event.target !== filter) return;
+    event.preventDefault();
+    const next = at + (event.key === 'ArrowDown' ? 1 : -1);
+    (next < 0 ? filter : ticks[Math.min(next, ticks.length - 1)])?.focus();
+  } else if (at >= 0 && (event.key === 'Backspace' || (event.key.length === 1 && event.key !== ' '))) {
+    filter.focus();
+  }
+};
+
+$('add-cancel').onclick = () => $('add-tasks').close();
 
 // The box for a new version, or for the name, date and description of one.
 function openForm(version) {

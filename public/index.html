@@ -236,6 +236,17 @@
   </div>
 </dialog>
 
+<dialog id="add-tasks" aria-labelledby="add-title">
+  <h2 id="add-title"></h2>
+  <input id="add-filter" type="text" aria-label="Filter the tasks" placeholder="Filter by key, title, person or release" autocomplete="off" spellcheck="false">
+  <div id="add-list"></div>
+  <div class="actions">
+    <span class="muted" id="add-count" role="status"></span>
+    <button type="button" class="plain" id="add-cancel">Cancel</button>
+    <button type="button" class="plain primary" id="add-go">Review move</button>
+  </div>
+</dialog>
+
 <dialog id="release-form" aria-labelledby="release-title">
   <h2 id="release-title"></h2>
   <label>Name<input id="release-name" type="text" maxlength="255" autocomplete="off"></label>
