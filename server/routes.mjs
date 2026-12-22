@@ -7,7 +7,7 @@ import { json } from './http.mjs';
 import { changeForm, createSprint, saveChange, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
 import { handlePending } from './queue.mjs';
 import { connectionStatus } from './settings.mjs';
-import { serveFile, version } from './files.mjs';
+import { serveFile, version, RELEASE } from './files.mjs';
 
 export async function handle(req, res) {
   // Rejecting other Host names stops a web page from reaching this server through DNS rebinding.
@@ -81,7 +81,7 @@ export async function handle(req, res) {
       return json(res, 200, await cached(`user ${username}`, 3_600_000, () => loadUser(username)));
     }
     if (pathname === '/api/version') {
-      return json(res, 200, { version: await version() });
+      return json(res, 200, { version: await version(), app: RELEASE });
     }
     if (pathname === '/api/projects') {
       return json(res, 200, await cached('projects', 3_600_000, loadProjects));

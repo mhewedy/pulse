@@ -1,5 +1,9 @@
 // Serves the page's files from public/, and says when they last changed.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile, readdir, stat } from 'node:fs/promises';
+import { basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ROOT } from './config.mjs';
 import { send, json } from './http.mjs';
 
@@ -18,6 +22,22 @@ export async function serveFile(res, pathname) {
     json(res, 404, { error: 'Not found' });
   }
 }
+
+// The release this code is from. A downloaded update sits in a folder named after it; the app's
+// own copy says it in package.json; run from the source, it is the latest tag.
+export const RELEASE = (() => {
+  const root = fileURLToPath(ROOT);
+  const folder = basename(root);
+  if (/^\d+\.\d+\.\d+$/.test(folder)) return folder;
+  try {
+    if (existsSync(new URL('.git', ROOT))) {
+      return execFileSync('git', ['describe', '--tags', '--abbrev=0'], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).toString().trim().replace(/^v/, '');
+    }
+    return JSON.parse(readFileSync(new URL('package.json', ROOT), 'utf8')).version;
+  } catch {
+    return '';
+  }
+})();
 
 // Changes when the page is edited or the server restarts; the open page reloads on a new value.
 const STARTED = Date.now();

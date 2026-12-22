@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/css/release.css">
 <link rel="stylesheet" href="/css/look.css">
 <link rel="stylesheet" href="/css/header.css">
+<link rel="stylesheet" href="/css/help.css">
 </head>
 <body>
 <main>
@@ -46,6 +47,7 @@
         <span class="muted" id="updated" aria-live="polite"></span>
         <button type="button" class="plain icon" id="refresh" aria-label="Refresh" title="Refresh" hidden>&#8635;</button>
         <button type="button" class="plain icon" id="settings" aria-label="Jira settings" title="Jira settings" hidden>&#9881;</button>
+        <button type="button" class="plain icon" id="help" aria-label="Help" title="Help" popovertarget="help-menu"></button>
       </div>
     </div>
   </header>
@@ -178,6 +180,21 @@
 </main>
 
 <div id="info" role="status" hidden></div>
+
+<div id="help-menu" popover></div>
+
+<dialog id="about" aria-labelledby="about-title">
+  <div class="about-head">
+    <span class="logo"><svg width="30" height="30" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 14h6l4-9 5 19 3-10h6"/></svg></span>
+    <div><h2 id="about-title">Pulse</h2><span id="about-version"></span></div>
+  </div>
+  <div id="about-tabs" role="tablist">
+    <button type="button" role="tab" data-tab="about">About</button>
+    <button type="button" role="tab" data-tab="news">What’s new</button>
+    <button type="button" role="tab" data-tab="keys">Shortcuts</button>
+  </div>
+  <div id="about-pane"></div>
+</dialog>
 
 <dialog id="suggest" aria-labelledby="suggest-title">
   <div class="who-head"><span id="suggest-who"></span><div><h2 id="suggest-title"></h2><p class="muted" id="suggest-why"></p></div></div>

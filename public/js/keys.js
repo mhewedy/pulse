@@ -130,6 +130,12 @@ $('board-search').addEventListener('keydown', (event) => {
   cards()[0]?.focus();
 });
 
+export const shortcuts = [
+  ['j k h l, arrows', 'Move between cards'], ['Enter', 'Open the card'], ['a / s', 'Open it on Assignee / Status'],
+  ['c / o', 'Copy the number / open in Jira'], ['/', 'Search'], ['1 – 5', 'Switch tabs'], ['n / r', 'New issue / refresh'],
+  ['Enter in a box', 'Its main button (Ctrl+Enter in long text)'], ['Esc', 'Close'], ['?', 'This list'],
+];
+
 export function initKeys() {
   for (const dialog of document.querySelectorAll('dialog')) {
     // The card may have been drawn again while the box was open.
@@ -137,10 +143,5 @@ export function initKeys() {
       if (!document.querySelector('dialog[open]') && document.activeElement === document.body && onBoard()) lastCard()?.focus({ preventScroll: true });
     }));
   }
-  const rows = [
-    ['j k h l, arrows', 'Move between cards'], ['Enter', 'Open the card'], ['a / s', 'Open it on Assignee / Status'],
-    ['c / o', 'Copy the number / open in Jira'], ['/', 'Search'], ['1 – 5', 'Switch tabs'], ['n / r', 'New issue / refresh'],
-    ['Enter in a box', 'Its main button (Ctrl+Enter in long text)'], ['Esc', 'Close'], ['?', 'This list'],
-  ];
-  $('keys-list').replaceChildren(...rows.flatMap(([keys, does]) => [el('dt', {}, el('kbd', {}, keys)), el('dd', {}, does)]));
+  $('keys-list').replaceChildren(...shortcuts.flatMap(([keys, does]) => [el('dt', {}, el('kbd', {}, keys)), el('dd', {}, does)]));
 }
