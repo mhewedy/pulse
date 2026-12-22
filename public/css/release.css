@@ -113,3 +113,4 @@ textarea.change-input { height: auto; resize: vertical; }
 #change-features .change-tools { margin: 8px 0 0; justify-content: flex-end; }
 .feature-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) minmax(0, 2fr) 60px; gap: 8px; align-items: center; margin-top: 8px; font-size: 12.5px; }
 .feature-row input[type="text"] { box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); }
+.release .search-link { display: inline-flex; gap: 2px; align-items: baseline; font-weight: 500; }

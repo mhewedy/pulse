@@ -239,6 +239,9 @@ function card(release, pace, since) {
     .sort((a, b) => (since.get(a.key) ?? Infinity) - (since.get(b.key) ?? Infinity));
   const finished = release.here.filter((i) => phaseOf(i) === 'done');
   const others = [...release.outside].sort((a, b) => (phaseOf(a) === 'done') - (phaseOf(b) === 'done'));
+  const jql = searches(release);
+  const link = (text, name, query) => linked(text, name, release.issues[0], query);
+  const open_ = others.filter((i) => phaseOf(i) !== 'done').length;
   const moreId = `${release.id}:outside`;
   const more = toggled.get(moreId) ?? false;
   const doneId = `${release.id}:done`;
@@ -263,7 +266,8 @@ function card(release, pace, since) {
         el('div', { className: 'progress', role: 'img', ariaLabel: said }, ...PHASES.filter(([key]) => counts[key]).map(([key, name, tone]) =>
           el('i', { style: `flex:${counts[key]};background:${tone}`, title: `${name}: ${counts[key]}` }))),
         el('div', { className: 'muted' }, said),
-        ...(from && total ? [el('div', { className: 'muted' }, from)] : []),
+        ...(from && total ? [el('div', { className: 'muted' }, from,
+          ...(release.main && release.untagged && !release.unnamed ? [' ', link('Not tagged', 'those not tagged', jql.untagged())] : []))] : []),
         ...where,
         ...(release.main && !release.unnamed && release.untagged ? [el('button', { type: 'button', className: 'link', onclick: () => {
           review(shipped().filter((i) => !i.versions?.length).map((issue) => ({ issue, from: null })), release);
@@ -274,7 +278,10 @@ function card(release, pace, since) {
     ...(open ? [
       ...(verdict.why ? [el('p', { className: 'muted why' }, verdict.why)] : []),
       ...(changes ? changeSection(release, changes, () => { forgetVersions(); render(); }) : []),
-      ...(beyond && release.here.length ? [el('h4', {}, `In ${sprint?.name} · ${release.here.length}`)] : []),
+      ...(release.here.length ? [el('h4', {}, `In ${sprint?.name} · ${release.here.length}`,
+        link('All', 'all of these', jql.here()),
+        ...(unfinished.length ? [link(`Not done (${unfinished.length})`, 'those not done', jql.here(NOT_DONE))] : []),
+        ...(finished.length ? [link(`Done (${finished.length})`, 'those done', jql.here(DONE))] : []))] : []),
       ...(unfinished.length ? [rows(all ? unfinished : unfinished.slice(0, FIRST), since, release.id)] : []),
       ...(unfinished.length > FIRST ? [
         el('button', { type: 'button', className: 'link more', ariaExpanded: String(all), onclick: flip(allId, all) },
@@ -286,7 +293,10 @@ function card(release, pace, since) {
         ...(doneOpen ? [rows(finished, since, release.id)] : []),
       ] : []),
       ...(beyond ? [
-        el('h4', {}, `Not in ${sprint?.name} · ${beyond}`, ...(bring.length ? [
+        el('h4', {}, `Not in ${sprint?.name} · ${beyond}`,
+          link('All', 'all of these', jql.elsewhere()),
+          ...(open_ ? [link(`Unfinished (${open_})`, 'those unfinished', jql.elsewhere(NOT_DONE))] : []),
+          ...(bring.length ? [
           el('button', { type: 'button', className: 'link', onclick: () => reviewSprint(bring, sprint) },
             `Move the ${bring.length} unfinished into ${sprint.name}`)] : [])),
         rows(more ? others : others.slice(0, FIRST), since, release.id, true),
@@ -427,6 +437,30 @@ function searchUrl(issue) {
   const jql = [`project = "${$('project').value}"`, `sprint = ${Number($('sprint').value)}`, 'issuetype != "Test Case"', 'fixVersion is EMPTY',
     '(status in (Deployment, Testing, "Awaiting Release") OR statusCategory = Done)'].join(' AND ');
   return `${issue.url.split('/browse/')[0]}/issues/?jql=${encodeURIComponent(`${jql} ORDER BY status, assignee`)}`;
+}
+
+// The same lists as Jira searches, by the rules they are counted with here, to open or to send on.
+const DONE = '(status = "Awaiting Release" OR statusCategory = Done)';
+const NOT_DONE = 'status != "Awaiting Release" AND statusCategory != Done';
+
+function searches(release) {
+  const sprint = Number($('sprint').value);
+  const change = issues.find(isChange)?.type;
+  const base = [`project = "${$('project').value}"`, 'issuetype != "Test Case"', ...(change ? [`issuetype != ${JSON.stringify(change)}`] : [])];
+  const tagged = release.unnamed ? 'fixVersion is EMPTY' : `fixVersion = ${JSON.stringify(release.name)}`;
+  // The sprint's own release counts the sprint's untagged issues too.
+  const here = [`sprint = ${sprint}`, release.main && release.untagged && !release.unnamed ? `(${tagged} OR fixVersion is EMPTY)` : tagged];
+  const elsewhere = [`(sprint is EMPTY OR sprint != ${sprint})`, tagged];
+  const of = (...parts) => `${[...base, ...parts].join(' AND ')} ORDER BY status, assignee`;
+  return { here: (...more) => of(...here, ...more), elsewhere: (...more) => of(...elsewhere, ...more), untagged: () => of(`sprint = ${sprint}`, 'fixVersion is EMPTY') };
+}
+
+// A link to the search and a button that copies it. "issue" is any in Jira, for its address.
+function linked(text, name, issue, jql) {
+  const url = `${issue.url.split('/browse/')[0]}/issues/?jql=${encodeURIComponent(jql)}`;
+  return el('span', { className: 'search-link' },
+    el('a', { className: 'link', href: url, target: '_blank', rel: 'noopener noreferrer', title: `Open ${name} in Jira` }, `${text} ↗`),
+    copyKey(null, url, `Copy the link to ${name}`));
 }
 
 export function renderRelease() {
