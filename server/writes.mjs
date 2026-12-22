@@ -306,18 +306,6 @@ export async function putHidden(req, res, project, username) {
   json(res, 200, { data: hiddenIn(project) });
 }
 
-// Where a project's release pages are in its wiki, "{release}" standing for the release's name.
-export async function putWiki(req, res, project) {
-  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
-  const text = (await readJson(req).catch(() => null))?.text;
-  const address = typeof text === 'string' ? text.trim() : null;
-  if (address === null || address.length > 500 || (address && !(/^https?:\/\/\S+$/.test(address) && address.includes('{release}')))) {
-    return json(res, 400, { error: 'Enter a web address with {release} where the release name goes.' });
-  }
-  writeSetting(`wiki ${project}`, address);
-  json(res, 200, { data: address });
-}
-
 // The words that tell which feature an issue belongs to, one feature a line.
 export async function putFeatures(req, res, project) {
   if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });

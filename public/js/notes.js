@@ -1,5 +1,6 @@
 // What's new, newest first. Add an entry with each release.
 export const NOTES = [
+  { version: '0.1.44', changes: ['Release: no wiki address to fill in; the MRF link works by itself.'] },
   { version: '0.1.43', changes: ['Release: the MRF link is there with no setup, for a wiki beside Jira.'] },
   { version: '0.1.42', changes: ['Release: + Add tasks, to pick what goes into a release.'] },
   { version: '0.1.41', changes: ['Release: an MRF wiki link for each release, its description shown and editable, and a tidier header.'] },

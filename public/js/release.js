@@ -30,27 +30,12 @@ let target = ''; // the version chosen in the bar at the bottom: an id, or 'none
 let known = { project: '', list: [], at: 0, error: '' }; // the project's versions, as Jira has them
 let reading = false;
 
-let wiki = { project: '', address: '' }; // where this project's release pages are
-
-async function readWiki() {
-  const project = $('project').value;
-  if ($('view-release').hidden || !project || wiki.project === project) return;
-  const mine = (wiki = { project, address: '' });
-  try {
-    mine.address = (await get(`/api/project/${project}/wiki`)).data;
-  } catch {
-    wiki = { project: '', address: '' }; // asked again at the next draw
-    return;
-  }
-  render();
-}
-
 // "150-next" is page "150": the suffix only marks the current release. A space is a "+" in such an address.
 const pageFor = (address, name) => address.replaceAll('{release}', encodeURIComponent(name.trim().replace(/-next$/i, '')).replaceAll('%20', '+'));
 
-// With no address saved: a Jira at jira.company has its wiki at wiki.company, the space named as the project.
+// A Jira at jira.company has its wiki at wiki.company, the space named as the project.
 function usualWiki(release, project) {
-  const host = release?.url && new URL(release.url).host;
+  const host = release.url && new URL(release.url).host;
   return host?.startsWith('jira.') ? `https://wiki.${host.slice(5)}/display/${project}/{release}` : '';
 }
 
@@ -305,8 +290,7 @@ function card(release, pace, since) {
 
   // A page written out by hand wins over the one worked out from the name.
   const written = release.unnamed ? [] : mrfPages(release, changes);
-  const usual = !release.unnamed && !written.length && wiki.project === $('project').value
-    && (wiki.address || usualWiki(release, wiki.project));
+  const usual = !release.unnamed && !written.length && usualWiki(release, $('project').value);
   const pages = usual ? [pageFor(usual, release.name)] : written;
   const mrf = pages.flatMap((url, at) => {
     const name = pages.length > 1 ? `MRF ${at + 1}` : 'MRF';
@@ -536,20 +520,6 @@ function openForm(version) {
   $('release-about').value = version?.description ?? '';
   const before = $('release-about').value;
   const project = $('project').value;
-  const field = $('release-wiki');
-  const kept = () => (wiki.project === project ? wiki.address : '');
-  field.value = kept();
-  const otherwise = usualWiki(version ?? known.list[0], project);
-  field.placeholder = otherwise || 'https://wiki.example.com/display/SPACE/{release}';
-  const shown = () => {
-    const name = $('release-name').value;
-    const address = field.value.trim() || otherwise;
-    $('release-wiki-shown').textContent = address.includes('{release}') && name.trim()
-      ? `MRF opens: ${pageFor(address, name)} · kept in Pulse, not sent to Jira`
-      : 'Put {release} where the release name goes. Kept in Pulse, not sent to Jira.';
-  };
-  field.oninput = $('release-name').oninput = shown;
-  shown();
   $('release-status').textContent = `Saved to Jira straight away, in project ${project}.`;
   $('release-save').textContent = version ? 'Save' : 'Create release';
   $('release-save').disabled = false;
@@ -559,14 +529,7 @@ function openForm(version) {
     // Sent only when altered, so saving a new date never rewrites it.
     const value = { name: $('release-name').value, releaseDate: $('release-date').value, ...(about === before ? {} : { description: about }) };
     const path = `/api/project/${project}/versions`;
-    // Jira is written to only when something of its own was altered.
-    const same = version && value.name === version.name && value.releaseDate === (version.releaseDate ?? '') && about === before;
     try {
-      if (field.value.trim() !== kept()) {
-        wiki = { project, address: (await put(`/api/project/${project}/wiki`, { text: field.value })).data };
-        render();
-      }
-      if (same) return $('release-form').close();
       const { id } = version ? await put(`${path}/${version.id}`, value) : await post(path, value);
       if (!version && picked.size) target = id;
       $('release-form').close();
@@ -636,7 +599,6 @@ export function renderRelease() {
   const among = shipped();
   readVersions();
   readApart();
-  readWiki();
   const others = outside();
   // What is no longer on the page is no longer ticked.
   const here = new Set([...among, ...others].map((i) => i.key));

@@ -4,7 +4,7 @@ import { cached } from './jira.mjs';
 import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadChangeMoves, rememberedChangeMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, rememberedMoves, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
-import { changeForm, createSprint, saveChange, putFeatures, putHidden, putPerson, putSettings, putWiki, saveVersion } from './writes.mjs';
+import { changeForm, createSprint, saveChange, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
 import { handlePending } from './queue.mjs';
 import { connectionStatus } from './settings.mjs';
 import { serveFile, version, RELEASE } from './files.mjs';
@@ -30,8 +30,6 @@ export async function handle(req, res) {
     if (req.method === 'PUT' && hide?.[2]) return await putHidden(req, res, hide[1], decodeURIComponent(hide[2]));
     const features = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/features$/);
     if (features && req.method === 'PUT') return await putFeatures(req, res, features[1]);
-    const wiki = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/wiki$/);
-    if (wiki && req.method === 'PUT') return await putWiki(req, res, wiki[1]);
     const planned = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/sprints$/);
     if (req.method === 'POST' && planned) return await createSprint(req, res, planned[1]);
     const change = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/changes(?:\/([A-Z][A-Z0-9_]*-\d+))?$/);
@@ -48,7 +46,6 @@ export async function handle(req, res) {
       return json(res, 200, await cached(`${shipping[1]} sprint releases`, 300_000, () => loadReleaseIssues(shipping[1]), { fresh }));
     }
     if (features) return json(res, 200, { data: readSetting(`features ${features[1]}`) });
-    if (wiki) return json(res, 200, { data: readSetting(`wiki ${wiki[1]}`) });
     const far = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/stats\/progress$/);
     if (far) return json(res, 200, { data: reading.get(far[1]) ?? null });
 
