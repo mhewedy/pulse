@@ -48,6 +48,12 @@ async function readWiki() {
 // "150-next" is page "150": the suffix only marks the current release. A space is a "+" in such an address.
 const pageFor = (address, name) => address.replaceAll('{release}', encodeURIComponent(name.trim().replace(/-next$/i, '')).replaceAll('%20', '+'));
 
+// With no address saved: a Jira at jira.company has its wiki at wiki.company, the space named as the project.
+function usualWiki(release, project) {
+  const host = release?.url && new URL(release.url).host;
+  return host?.startsWith('jira.') ? `https://wiki.${host.slice(5)}/display/${project}/{release}` : '';
+}
+
 let apart = { project: '', list: [], read: 0, at: 0, error: '' }; // every issue of the unreleased versions
 let readingApart = false;
 
@@ -299,7 +305,8 @@ function card(release, pace, since) {
 
   // A page written out by hand wins over the one worked out from the name.
   const written = release.unnamed ? [] : mrfPages(release, changes);
-  const usual = !release.unnamed && !written.length && wiki.project === $('project').value && wiki.address;
+  const usual = !release.unnamed && !written.length && wiki.project === $('project').value
+    && (wiki.address || usualWiki(release, wiki.project));
   const pages = usual ? [pageFor(usual, release.name)] : written;
   const mrf = pages.flatMap((url, at) => {
     const name = pages.length > 1 ? `MRF ${at + 1}` : 'MRF';
@@ -532,10 +539,13 @@ function openForm(version) {
   const field = $('release-wiki');
   const kept = () => (wiki.project === project ? wiki.address : '');
   field.value = kept();
+  const otherwise = usualWiki(version ?? known.list[0], project);
+  field.placeholder = otherwise || 'https://wiki.example.com/display/SPACE/{release}';
   const shown = () => {
     const name = $('release-name').value;
-    $('release-wiki-shown').textContent = field.value.includes('{release}') && name.trim()
-      ? `MRF opens: ${pageFor(field.value.trim(), name)} · kept in Pulse, not sent to Jira`
+    const address = field.value.trim() || otherwise;
+    $('release-wiki-shown').textContent = address.includes('{release}') && name.trim()
+      ? `MRF opens: ${pageFor(address, name)} · kept in Pulse, not sent to Jira`
       : 'Put {release} where the release name goes. Kept in Pulse, not sent to Jira.';
   };
   field.oninput = $('release-name').oninput = shown;
