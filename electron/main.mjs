@@ -1,5 +1,5 @@
 // Pulse as a desktop app: the same server and page, in a window of its own, with a tray icon.
-import { app, BrowserWindow, Menu, Tray, dialog, nativeImage, nativeTheme, net, shell } from 'electron';
+import { app, BrowserWindow, Menu, Notification, Tray, dialog, nativeImage, nativeTheme, net, shell } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -22,6 +22,7 @@ const CHECK_EVERY = 4 * 3_600_000;
 let window;
 let tray;
 let quitting = false;
+let toldInTray = false;
 // What the server runs: its request handler and version. An update replaces both while Pulse stays open.
 let handle;
 let running = app.getVersion();
@@ -151,8 +152,27 @@ function openWindow(address) {
     if (quitting || !staysInTray) return;
     event.preventDefault();
     window.hide();
+    tellInTray();
   });
   window.loadURL(`${address}/`);
+}
+
+// The first time the window is closed in each run, a note says Pulse is still running and where to find it.
+// Windows shows it from the tray icon, as its own notifications need an app ID that Pulse does not set.
+function tellInTray() {
+  if (toldInTray || !tray) return;
+  toldInTray = true;
+  const title = 'Pulse is still running';
+  const content = mac
+    ? 'Pulse keeps running in the menu bar. Choose Quit from its icon to close it.'
+    : 'Pulse keeps running in the background. Right-click its tray icon and choose Quit to close it.';
+  if (process.platform === 'win32') {
+    tray.displayBalloon({ title, content, icon: nativeImage.createFromPath(ICON), noSound: true });
+  } else if (Notification.isSupported()) {
+    const note = new Notification({ title, body: content, silent: true });
+    note.on('click', show);
+    note.show();
+  }
 }
 
 function addTray() {
@@ -160,6 +180,7 @@ function addTray() {
   tray.setToolTip('Pulse');
   setTrayMenu();
   tray.on('click', show);
+  tray.on('balloon-click', show);
 }
 
 function setTrayMenu() {

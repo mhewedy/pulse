@@ -32,7 +32,7 @@ All names and issues shown are made up.
 
 ## Desktop app
 
-Pulse also runs as a desktop app: the same pages in a window of their own, with a tray icon. The header is the title bar too, so drag the window by any empty part of it. Closing the window leaves it in the tray (right-click the icon for **Start at login** and **Quit**). Zoom with **Ctrl +**, **Ctrl -** or **Ctrl** and the mouse wheel; **Ctrl 0** resets it (**Cmd** on a Mac). It uses port 8788, so it can run beside the steps below, and it keeps its data in the same place.
+Pulse also runs as a desktop app: the same pages in a window of their own, with a tray icon. The header is the title bar too, so drag the window by any empty part of it. Closing the window leaves it in the tray, and the first time it does a note says so (right-click the icon for **Start at login** and **Quit**). Zoom with **Ctrl +**, **Ctrl -** or **Ctrl** and the mouse wheel; **Ctrl 0** resets it (**Cmd** on a Mac). It uses port 8788, so it can run beside the steps below, and it keeps its data in the same place.
 
 Download the build for your system from the [Releases](../../releases) page, or build it yourself:
 
