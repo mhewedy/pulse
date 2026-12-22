@@ -30,6 +30,24 @@ let target = ''; // the version chosen in the bar at the bottom: an id, or 'none
 let known = { project: '', list: [], at: 0, error: '' }; // the project's versions, as Jira has them
 let reading = false;
 
+let wiki = { project: '', address: '' }; // where this project's release pages are
+
+async function readWiki() {
+  const project = $('project').value;
+  if ($('view-release').hidden || !project || wiki.project === project) return;
+  const mine = (wiki = { project, address: '' });
+  try {
+    mine.address = (await get(`/api/project/${project}/wiki`)).data;
+  } catch {
+    wiki = { project: '', address: '' }; // asked again at the next draw
+    return;
+  }
+  render();
+}
+
+// "150-next" is page "150": the suffix only marks the current release. A space is a "+" in such an address.
+const pageFor = (address, name) => address.replaceAll('{release}', encodeURIComponent(name.trim().replace(/-next$/i, '')).replaceAll('%20', '+'));
+
 let apart = { project: '', list: [], read: 0, at: 0, error: '' }; // every issue of the unreleased versions
 let readingApart = false;
 
@@ -197,6 +215,38 @@ function rows(list, since, cardId, elsewhere = false) {
   })));
 }
 
+// The pages written as "MRF: [link]", in the release's own description or in one of its Changes.
+const MRF = /\bMRF\b(?: page)?\s*[:|-]?\s*(?:\[(?:[^|\]\n]*\|)?)?(https?:\/\/[^\]\s|]+)/gi;
+const mrfPages = (release, changes) => [...new Set([release, ...(changes ?? [])]
+  .flatMap((from) => [...(from.description ?? '').matchAll(MRF)].map((found) => found[1])))];
+
+// Jira's "[text|link]", "[link]" and bare links, clickable. Everything else is the text as written.
+const LINKS = /\[(?:([^|\]\n]*)\|)?(https?:\/\/[^\]\s|]+)(?:\|[^\]\n]*)?\]|(https?:\/\/[^\s\]|]+)/g;
+
+function linkify(text) {
+  const parts = [];
+  let done = 0;
+  for (const found of text.matchAll(LINKS)) {
+    const url = found[2] ?? found[3];
+    parts.push(text.slice(done, found.index),
+      el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, found[1] && !found[1].startsWith('http') ? found[1] : url));
+    done = found.index + found[0].length;
+  }
+  return [...parts, text.slice(done)];
+}
+
+// The release's description: two lines until asked for the rest.
+function about(release) {
+  const id = `${release.id}:about`;
+  const whole = toggled.get(id) ?? false;
+  const text = el('p', { className: whole ? '' : 'clipped', dir: 'auto' }, ...linkify(release.description.trim()));
+  const more = el('button', { type: 'button', className: 'link', ariaExpanded: String(whole), hidden: !whole,
+    onclick: () => { toggled.set(id, !whole); render(); } }, whole ? 'Show less' : 'Show more');
+  // Offered only when something is cut off, which depends on the width.
+  if (!whole) new ResizeObserver(() => { more.hidden = text.scrollHeight <= text.clientHeight + 1; }).observe(text);
+  return el('div', { className: 'about' }, text, more);
+}
+
 function card(release, pace, since) {
   const counts = { dev: 0, qa: 0, done: 0 };
   for (const issue of release.issues) counts[phaseOf(issue)]++;
@@ -230,8 +280,6 @@ function card(release, pace, since) {
       : release.main && release.untagged ? `${tagged} tagged ${release.name} · ${release.untagged} not tagged yet, counted here` : '';
   const sprint = sprintOnScreen();
   const beyond = release.outside.length;
-  const where = beyond ? [el('div', { className: 'muted' }, `${release.here.length} in ${sprint?.name} · `,
-    el('span', { className: 'where' }, `${beyond} not in ${sprint?.name}`))] : [];
   // A sub-task goes wherever its parent goes.
   const bring = sprint && sprint.state !== 'closed' ? release.outside.filter((i) => !i.subtask && phaseOf(i) !== 'done') : [];
 
@@ -249,33 +297,52 @@ function card(release, pace, since) {
   const allId = `${release.id}:all`;
   const all = toggled.get(allId) ?? false;
 
+  // A page written out by hand wins over the one worked out from the name.
+  const written = release.unnamed ? [] : mrfPages(release, changes);
+  const usual = !release.unnamed && !written.length && wiki.project === $('project').value && wiki.address;
+  const pages = usual ? [pageFor(usual, release.name)] : written;
+  const mrf = pages.flatMap((url, at) => {
+    const name = pages.length > 1 ? `MRF ${at + 1}` : 'MRF';
+    return [el('span', { className: 'search-link' },
+      el('a', { className: 'link', href: url, target: '_blank', rel: 'noopener noreferrer', title: url }, `${name} ↗`),
+      copyKey(null, url, `Copy the ${name} link`))];
+  });
+
+  const untagged = release.main && !release.unnamed ? release.untagged : 0;
+  // Where the counted issues come from.
+  const made = [...(from && total ? [from] : []), ...(beyond ? [`${release.here.length} in ${sprint?.name}`] : [])].join(' · ');
+  const tag = () => review(shipped().filter((i) => !i.versions?.length).map((issue) => ({ issue, from: null })), release);
+
   const box = el('section', { className: 'card release' },
     el('div', { className: 'release-top' },
-      el('div', {},
+      el('div', { className: 'release-title' },
         el('h3', {}, el('button', { type: 'button', ariaExpanded: String(open), onclick: flip(release.id, open) },
-          el('span', { className: 'muted' }, open ? '▾' : '▸'), ` ${release.name}`),
-          // The version's own status in Jira.
-          ...(release.unnamed ? [] : [el('span', { className: `version-state${release.released ? ' ok' : ''}`, title: 'Status of this version in Jira' },
-            release.released ? 'Released' : 'Unreleased')])),
-        ...(release.main && !release.unnamed ? [el('div', { className: 'muted' }, 'The sprint release')] : []),
-        el('div', { className: 'muted' }, when, ...(release.unnamed || release.released ? [] : [' · ',
-          el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]),
-          // Its page in Jira, which lists everything in it.
-          ...(release.url ? [' · ', el('a', { className: 'link', href: release.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗')] : []))),
-      el('div', {},
-        el('div', { className: 'progress', role: 'img', ariaLabel: said }, ...PHASES.filter(([key]) => counts[key]).map(([key, name, tone]) =>
-          el('i', { style: `flex:${counts[key]};background:${tone}`, title: `${name}: ${counts[key]}` }))),
-        el('div', { className: 'muted' }, said),
-        ...(from && total ? [el('div', { className: 'muted' }, from,
-          ...(release.main && release.untagged && !release.unnamed ? [' ', link('Not tagged', 'those not tagged', jql.untagged())] : []))] : []),
-        ...where,
-        ...(release.main && !release.unnamed && release.untagged ? [el('button', { type: 'button', className: 'link', onclick: () => {
-          review(shipped().filter((i) => !i.versions?.length).map((issue) => ({ issue, from: null })), release);
-        } }, `Tag all ${release.untagged} as ${release.name}`)] : [])),
+          el('span', { className: 'muted' }, open ? '▾' : '▸'), ` ${release.name}`)),
+        // The version's own status in Jira.
+        ...(release.unnamed ? [] : [el('span', { className: `version-state${release.released ? ' ok' : ''}`, title: 'Status of this version in Jira' },
+          release.released ? 'Released' : 'Unreleased')]),
+        ...(release.main && !release.unnamed ? [el('span', { className: 'version-state plain-state' }, 'Sprint release')] : []),
+        el('span', { className: 'muted' }, when, ...(release.unnamed || release.released ? [] : [' · ',
+          el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]))),
       el('div', { className: 'release-verdict' },
+        // Its page in Jira, which lists everything in it.
+        ...(release.url ? [el('a', { className: 'link', href: release.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗')] : []),
+        ...mrf,
         el('span', { className: `verdict ${verdict.tone}` }, verdict.text),
-        el('div', { className: 'muted' }, verdict.under))),
+        ...(verdict.under ? [el('span', { className: 'muted' }, verdict.under)] : []))),
+    el('div', { className: 'progress', role: 'img', ariaLabel: said }, ...PHASES.filter(([key]) => counts[key]).map(([key, name, tone]) =>
+      el('i', { style: `flex:${counts[key]};background:${tone}`, title: `${name}: ${counts[key]}` }))),
+    el('div', { className: 'release-counts' },
+      el('div', { className: 'muted' }, el('div', {}, said), ...(made ? [el('div', {}, made)] : [])),
+      el('span', {},
+        ...(beyond ? [el('span', { className: 'where' }, `${beyond} not in ${sprint?.name}`)] : []),
+        ...(untagged ? [
+          link('Not tagged', 'those not tagged', jql.untagged()),
+          el('button', { type: 'button', className: 'link', title: `Give ${untagged === 1 ? 'it' : 'them'} the fix version ${release.name}. Counted here already.`, onclick: tag },
+            untagged === 1 ? 'Tag it' : `Tag all ${untagged}`),
+        ] : []))),
     ...(open ? [
+      ...(release.description?.trim() ? [about(release)] : []),
       ...(verdict.why ? [el('p', { className: 'muted why' }, verdict.why)] : []),
       ...(changes ? changeSection(release, changes, () => { forgetVersions(); render(); }) : []),
       ...(release.here.length ? [el('h4', {}, `In ${sprint?.name} · ${release.here.length}`,
@@ -384,21 +451,42 @@ function review(list, to) {
   $('send').showModal();
 }
 
-// The box for a new version, or for the name and date of one.
+// The box for a new version, or for the name, date and description of one.
 function openForm(version) {
   $('release-title').textContent = version ? 'Edit release' : 'New release';
   $('release-name').value = version?.name ?? '';
   $('release-date').value = version?.releaseDate ?? '';
-  $('release-about').value = '';
-  $('release-about-label').hidden = Boolean(version);
-  $('release-status').textContent = `Saved to Jira straight away, in project ${$('project').value}.`;
+  $('release-about').value = version?.description ?? '';
+  const before = $('release-about').value;
+  const project = $('project').value;
+  const field = $('release-wiki');
+  const kept = () => (wiki.project === project ? wiki.address : '');
+  field.value = kept();
+  const shown = () => {
+    const name = $('release-name').value;
+    $('release-wiki-shown').textContent = field.value.includes('{release}') && name.trim()
+      ? `MRF opens: ${pageFor(field.value.trim(), name)} · kept in Pulse, not sent to Jira`
+      : 'Put {release} where the release name goes. Kept in Pulse, not sent to Jira.';
+  };
+  field.oninput = $('release-name').oninput = shown;
+  shown();
+  $('release-status').textContent = `Saved to Jira straight away, in project ${project}.`;
   $('release-save').textContent = version ? 'Save' : 'Create release';
   $('release-save').disabled = false;
   $('release-save').onclick = async () => {
     $('release-save').disabled = true;
-    const value = { name: $('release-name').value, releaseDate: $('release-date').value, description: $('release-about').value };
-    const path = `/api/project/${$('project').value}/versions`;
+    const about = $('release-about').value;
+    // Sent only when altered, so saving a new date never rewrites it.
+    const value = { name: $('release-name').value, releaseDate: $('release-date').value, ...(about === before ? {} : { description: about }) };
+    const path = `/api/project/${project}/versions`;
+    // Jira is written to only when something of its own was altered.
+    const same = version && value.name === version.name && value.releaseDate === (version.releaseDate ?? '') && about === before;
     try {
+      if (field.value.trim() !== kept()) {
+        wiki = { project, address: (await put(`/api/project/${project}/wiki`, { text: field.value })).data };
+        render();
+      }
+      if (same) return $('release-form').close();
       const { id } = version ? await put(`${path}/${version.id}`, value) : await post(path, value);
       if (!version && picked.size) target = id;
       $('release-form').close();
@@ -468,6 +556,7 @@ export function renderRelease() {
   const among = shipped();
   readVersions();
   readApart();
+  readWiki();
   const others = outside();
   // What is no longer on the page is no longer ticked.
   const here = new Set([...among, ...others].map((i) => i.key));

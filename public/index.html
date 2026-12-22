@@ -240,7 +240,11 @@
   <h2 id="release-title"></h2>
   <label>Name<input id="release-name" type="text" maxlength="255" autocomplete="off"></label>
   <label>Release date<input id="release-date" type="date"></label>
-  <label id="release-about-label">Description (optional)<input id="release-about" type="text" maxlength="1000" autocomplete="off"></label>
+  <label>Description (optional)<textarea id="release-about" rows="5" maxlength="16000"></textarea></label>
+  <label>Wiki page address, for every release in this project
+    <input id="release-wiki" type="text" inputmode="url" maxlength="500" placeholder="https://wiki.example.com/display/SPACE/{release}" autocomplete="off" spellcheck="false">
+  </label>
+  <p class="muted" id="release-wiki-shown"></p>
   <p class="muted" id="release-status" role="status"></p>
   <div class="actions">
     <button type="button" class="plain" id="release-cancel">Cancel</button>

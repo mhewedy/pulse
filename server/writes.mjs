@@ -153,19 +153,21 @@ export async function setRelease(key, from, to) {
   forgetIssues();
 }
 
-// A new version, or a new name or date for one. Jira lets only project administrators do this, and says so.
+// A new version, or a new name, date or description for one. Jira lets only project administrators do this, and says so.
 export async function saveVersion(req, res, project, id) {
   if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
   const body = await readJson(req).catch(() => null);
   const name = typeof body?.name === 'string' ? body.name.trim() : '';
   const date = body?.releaseDate || '';
-  const about = typeof body?.description === 'string' ? body.description.trim().slice(0, 1000) : '';
+  // Left out means leave it as it is; empty clears it.
+  const about = typeof body?.description === 'string' ? body.description.trim() : null;
   if (!name || name.length > 255) return json(res, 400, { error: 'Enter a name of up to 255 characters.' });
+  if (about?.length > 16_000) return json(res, 400, { error: 'The description is too long.' });
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return json(res, 400, { error: 'That is not a date.' });
-  const fields = { name, ...(date ? { releaseDate: date } : {}) };
+  const fields = { name, ...(date ? { releaseDate: date } : {}), ...(about || (id && about === '') ? { description: about } : {}) };
   const reply = id
     ? await write('PUT', `/rest/api/2/version/${id}`, fields)
-    : await write('POST', '/rest/api/2/version', { project, ...fields, ...(about ? { description: about } : {}) });
+    : await write('POST', '/rest/api/2/version', { project, ...fields });
   if (!reply.ok) return refused(res, reply);
   const saved = await reply.json();
   console.log(`${id ? 'Changed' : 'Created'} version ${name}`);
@@ -302,6 +304,18 @@ export async function putHidden(req, res, project, username) {
   if (typeof body?.hidden !== 'boolean') return json(res, 400, { error: 'Invalid request' });
   setHidden(project, username, body.hidden);
   json(res, 200, { data: hiddenIn(project) });
+}
+
+// Where a project's release pages are in its wiki, "{release}" standing for the release's name.
+export async function putWiki(req, res, project) {
+  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
+  const text = (await readJson(req).catch(() => null))?.text;
+  const address = typeof text === 'string' ? text.trim() : null;
+  if (address === null || address.length > 500 || (address && !(/^https?:\/\/\S+$/.test(address) && address.includes('{release}')))) {
+    return json(res, 400, { error: 'Enter a web address with {release} where the release name goes.' });
+  }
+  writeSetting(`wiki ${project}`, address);
+  json(res, 200, { data: address });
 }
 
 // The words that tell which feature an issue belongs to, one feature a line.
