@@ -1,5 +1,6 @@
 // What's new, newest first. Add an entry with each release.
 export const NOTES = [
+  { version: '0.1.45', changes: ['Release: an unreleased version shows its steps (tasks, Change closed, released), so a green bar no longer looks shipped.'] },
   { version: '0.1.44', changes: ['Release: no wiki address to fill in; the MRF link works by itself.'] },
   { version: '0.1.43', changes: ['Release: the MRF link is there with no setup, for a wiki beside Jira.'] },
   { version: '0.1.42', changes: ['Release: + Add tasks, to pick what goes into a release.'] },

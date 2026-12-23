@@ -238,6 +238,25 @@ function about(release) {
   return el('div', { className: 'about' }, text, more);
 }
 
+// What stands between a version and its release: its tasks, its Changes where the project has them, and the release.
+function steps(release, { bar, said, total, left, changes, unclosed, unmade }) {
+  const step = (done, name, note, fill = el('i', { style: done ? 'flex:1;background:var(--s4)' : '' })) =>
+    el('li', {}, el('div', { className: 'progress', ariaHidden: 'true' }, ...[fill].flat()),
+      el('div', {}, el('span', { className: done ? 'mark done' : 'mark' }, done ? '✓' : '○'), ` ${name} `,
+        el('span', { className: 'muted' }, note)));
+  const today = startOfDay(Date.now());
+  const due = release.due === null ? 'no date' : release.due < today ? 'overdue'
+    : release.due === today ? 'due today' : `due ${label(release.due)}`;
+  const change = changes?.length
+    ? [step(!unclosed, changes.length > 1 ? 'Changes closed' : 'Change closed',
+      changes.length > 1 ? `${changes.length - unclosed} of ${changes.length}` : changes[0].status)]
+    : unmade ? [step(false, 'Change closed', 'No Change yet')] : [];
+  return el('ol', { className: 'release-steps', ariaLabel: `Steps to release ${release.name}` },
+    step(!left, left ? 'Tasks' : 'Tasks done', left ? said : `${total} of ${total}`, bar),
+    ...change,
+    step(false, 'Released', due));
+}
+
 function card(release, pace, since) {
   const counts = { dev: 0, qa: 0, done: 0 };
   for (const issue of release.issues) counts[phaseOf(issue)]++;
@@ -304,6 +323,14 @@ function card(release, pace, since) {
   const made = [...(from && total ? [from] : []), ...(beyond ? [`${release.here.length} in ${sprint?.name}`] : [])].join(' · ');
   const tag = () => review(shipped().filter((i) => !i.versions?.length).map((issue) => ({ issue, from: null })), release);
 
+  const bar = PHASES.filter(([key]) => counts[key]).map(([key, name, tone]) =>
+    el('i', { style: `flex:${counts[key]};background:${tone}`, title: `${name}: ${counts[key]}` }));
+  // A full green bar reads as shipped, so until it is, the release is shown step by step.
+  const stepped = !release.unnamed && !release.released && total > 0;
+  // The steps say the tasks are done; only being overdue is left to warn about.
+  const told = stepped && !left;
+  const pill = !told || verdict.tone === 'late';
+
   const box = el('section', { className: 'card release' },
     el('div', { className: 'release-top' },
       el('div', { className: 'release-title' },
@@ -320,12 +347,12 @@ function card(release, pace, since) {
         // Its page in Jira, which lists everything in it.
         ...(release.url ? [el('a', { className: 'link', href: release.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗')] : []),
         ...mrf,
-        el('span', { className: `verdict ${verdict.tone}` }, verdict.text),
-        ...(verdict.under ? [el('span', { className: 'muted' }, verdict.under)] : []))),
-    el('div', { className: 'progress', role: 'img', ariaLabel: said }, ...PHASES.filter(([key]) => counts[key]).map(([key, name, tone]) =>
-      el('i', { style: `flex:${counts[key]};background:${tone}`, title: `${name}: ${counts[key]}` }))),
+        ...(pill ? [el('span', { className: `verdict ${verdict.tone}` }, verdict.text)] : []),
+        ...(verdict.under && !told ? [el('span', { className: 'muted' }, verdict.under)] : []))),
+    stepped ? steps(release, { bar, said, total, left, changes, unclosed, unmade })
+      : el('div', { className: 'progress', role: 'img', ariaLabel: said }, ...bar),
     el('div', { className: 'release-counts' },
-      el('div', { className: 'muted' }, el('div', {}, said), ...(made ? [el('div', {}, made)] : [])),
+      el('div', { className: 'muted' }, ...(stepped ? [] : [el('div', {}, said)]), ...(made ? [el('div', {}, made)] : [])),
       el('span', {},
         ...(beyond ? [el('span', { className: 'where' }, `${beyond} not in ${sprint?.name}`)] : []),
         ...(untagged ? [

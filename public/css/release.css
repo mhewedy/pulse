@@ -8,6 +8,11 @@
 .release h3 { margin: 0; font-size: 17px; }
 .release h3 button { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; }
 .release .progress { display: flex; gap: 2px; height: 10px; margin: 10px 0 8px; border-radius: 6px; overflow: hidden; background: var(--line); }
+.release-steps { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 6px; padding: 0; list-style: none; font-size: 13px; }
+.release-steps li { flex: 1 1 180px; min-width: 0; }
+.release .release-steps .progress { margin: 10px 0 6px; }
+.release-steps .mark { color: var(--ink-2); }
+.release-steps .mark.done { color: #0a6b0a; font-weight: 700; }
 .version-state { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; vertical-align: 2px; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .version-state.ok { color: #0a6b0a; background: #e6f4e6; }
 .version-state.plain-state { color: var(--ink-2); background: var(--tint); }
