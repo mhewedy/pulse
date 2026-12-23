@@ -117,12 +117,12 @@ const start = { id: '2', name: 'Start', to: { name: 'In Progress' }, fields: {} 
 const close = { id: '3', name: 'Close', to: { name: 'Done' }, fields: {} };
 const reason = { customfield_1: { required: true, name: 'Reason', schema: { type: 'string' } } };
 // A Technical-Task goes only to In Progress; others may also go straight to Done.
-// A Change's two ways on from Open, as a deployment pipeline sets them up.
+// A Change's two ways on from Open.
 const deploys = [
-  { id: '11', name: 'Auto Deploy (CDx)', to: { name: 'Build Information' }, fields: { customfield_31: { required: false, name: 'Jenkins Branch', schema: { type: 'string' } }, customfield_34: { required: false, name: 'is this a minor change', schema: { type: 'option-with-child' }, allowedValues: [{ id: '41', value: 'Yes', children: [{ id: '43', value: 'No risk' }] }, { id: '42', value: 'No', children: [{ id: '44', value: 'Normal change' }] }] } } },
-  { id: '12', name: 'Manual Deploy (VM)', to: { name: 'Awaiting QA' }, fields: {
-    customfield_32: { required: true, name: 'Delivery Content', schema: { type: 'option' }, allowedValues: [{ id: '1', value: 'Application' }, { id: '2', value: 'Both' }] },
-    customfield_33: { required: false, name: 'Deployment Start', schema: { type: 'datetime' } },
+  { id: '11', name: 'Deploy automatically', to: { name: 'Deploying' }, fields: { customfield_31: { required: false, name: 'Source branch', schema: { type: 'string' } }, customfield_34: { required: false, name: 'Is it a small change', schema: { type: 'option-with-child' }, allowedValues: [{ id: '41', value: 'Yes', children: [{ id: '43', value: 'Trivial' }] }, { id: '42', value: 'No', children: [{ id: '44', value: 'Usual' }] }] } } },
+  { id: '12', name: 'Deploy by hand', to: { name: 'Checking' }, fields: {
+    customfield_32: { required: true, name: 'What is shipped', schema: { type: 'option' }, allowedValues: [{ id: '1', value: 'Application' }, { id: '2', value: 'Both' }] },
+    customfield_33: { required: false, name: 'Start time', schema: { type: 'datetime' } },
   } },
 ];
 const movesFor = (issue) => (issue.fields.issuetype.name === 'Change' ? (issue.fields.status.name === 'Open' ? deploys : [close]) : issue.fields.issuetype.name === 'Technical-Task' ? [start] : issue.key === 'ORB-3' ? [close] : [start, close]);
@@ -133,7 +133,7 @@ const created = []; // sprints made while running
 const changeFields = () => [
     ...['summary', 'description', 'fixVersions', 'reporter'].map((id) => ({ fieldId: id, name: id, required: id !== 'description' })),
     { fieldId: 'customfield_2', name: 'Risk', required: true, schema: { type: 'option' }, allowedValues: [{ id: '7', value: 'Low' }, { id: '8', value: 'High' }] },
-    { fieldId: 'customfield_3', name: 'Delivery', required: true, schema: { type: 'option' }, allowedValues: [{ id: '31', value: 'Application' }, { id: '32', value: 'Both' }] },
+    { fieldId: 'customfield_3', name: 'Scope', required: true, schema: { type: 'option' }, allowedValues: [{ id: '31', value: 'Application' }, { id: '32', value: 'Both' }] },
     { fieldId: 'customfield_4', name: 'Service', schema: { type: 'any', custom: 'x:rlabs-customfield-default-object' } },
     { fieldId: 'customfield_5', name: 'Planned start', schema: { type: 'datetime', custom: 'x:datetime' } },
     { fieldId: 'customfield_6', name: 'Justification', schema: { type: 'string', custom: 'x:textarea' } },
