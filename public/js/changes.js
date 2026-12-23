@@ -290,6 +290,7 @@ async function openChange(release, changes, change, saved, refused) {
   hideFeatures();
   more.open = false;
   save.textContent = change ? 'Save' : 'Create';
+  status.classList.remove('failed');
   save.disabled = true;
   status.textContent = change ? 'Saved to Jira straight away.' : 'Reading what Jira asks for in a Change…';
   $('change-form').classList.remove('multi');
@@ -377,6 +378,7 @@ async function openChange(release, changes, change, saved, refused) {
         ...(Object.keys(values).length ? { values } : {}) };
       if (!Object.keys(sent).length) return void $('change-form').close();
       save.disabled = true;
+      status.classList.remove('failed');
       try {
         await put(`/api/project/${project}/changes/${change.key}`, sent);
         $('change-form').close();
@@ -384,6 +386,8 @@ async function openChange(release, changes, change, saved, refused) {
       } catch (e) {
         save.disabled = false;
         status.textContent = `Not saved. ${e.message}`;
+        status.classList.add('failed');
+        status.scrollIntoView({ block: 'nearest' });
       }
     };
 

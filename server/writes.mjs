@@ -223,7 +223,10 @@ export async function saveChange(req, res, project, key) {
   if (!values.length && !Object.keys(fields).length) return json(res, 400, { error: 'Nothing was altered.' });
   // Only a Change is rewritten from here.
   if (!key.toUpperCase().startsWith(`${project.toUpperCase()}-`)) return json(res, 400, { error: 'Invalid request' });
-  const issue = await jira(`/rest/api/2/issue/${key}?fields=issuetype${values.length ? '&expand=editmeta' : ''}`);
+  if (values.some(([id]) => !/^\w+$/.test(id))) return json(res, 400, { error: 'Invalid request' });
+  // Jira lists as editable only the fields asked for, so each one being altered is named.
+  const asked = ['issuetype', ...values.map(([id]) => id)].join(',');
+  const issue = await jira(`/rest/api/2/issue/${key}?fields=${asked}${values.length ? '&expand=editmeta' : ''}`);
   if (!/^change( request)?$/i.test(issue.fields.issuetype.name)) return json(res, 400, { error: `${key} is not a Change.` });
   const editable = issue.editmeta?.fields ?? {};
   for (const [id, typed] of values) {

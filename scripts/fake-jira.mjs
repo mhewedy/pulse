@@ -213,6 +213,9 @@ createServer(async (req, res) => {
       const transitions = one.key === 'ORB-3' ? [{ ...close, fields: reason }] : movesFor(one);
       // Planned start is on the create screen only, so it cannot be edited.
       const editmeta = { fields: Object.fromEntries(changeFields().filter((f) => f.schema && f.fieldId !== 'customfield_5').map((f) => [f.fieldId, f])) };
+      // As Jira does: only the fields asked for are listed as editable.
+      const asked = new URL(req.url, 'http://localhost').searchParams.get('fields')?.split(',');
+      if (asked) editmeta.fields = Object.fromEntries(Object.entries(editmeta.fields).filter(([id]) => asked.includes(id)));
       return send(200, { ...one, transitions, editmeta });
     }
     if (req.method === 'POST') {
