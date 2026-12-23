@@ -107,6 +107,12 @@ function line(field, values, split) {
   return row;
 }
 
+// Filled once and rarely altered, so editing keeps them under "More fields".
+const SELDOM = /priority|revenue|categor|business service|test required|schedule type|after working hours|target deployment|component/i;
+
+// The project's own, taken from its Changes and never picked here.
+const FIXED = /^services?$/i;
+
 // Fields that only matter after a certain answer to another one, so they are not asked for before it.
 const WHEN = [
   [/impacted.*tables/i, /change in the database/i, /^yes$/i],
@@ -319,7 +325,7 @@ async function openChange(release, changes, change, saved, refused) {
         : [row.inputs[0]];
       return el('div', { className: `change-row${boxes.length === 1 ? ' shared' : ''}` },
         el('span', {}, row.field.required ? `${row.field.name} *` : row.field.name), ...boxes,
-        ...(count > 1 ? [row.after?.split ? el('span', {}) : toggle(row)] : []));
+        ...(count > 1 ? [row.after?.split || row.fixed ? el('span', {}) : toggle(row)] : []));
     };
     const heads = count > 1
       ? [el('div', { className: 'change-heads' }, el('span', {}), ...columns.map((n) => el('b', {}, `Change ${'ABCD'[n]}`)), el('span', {}))] : [];
@@ -356,12 +362,23 @@ async function openChange(release, changes, change, saved, refused) {
   };
 
   if (change) {
-    rows = [line({ id: 'summary', name: 'Summary', kind: 'text' }, [change.summary], false), line(text, [change.description ?? ''], false)];
+    const summary = line({ id: 'summary', name: 'Summary', kind: 'text' }, [change.summary], false);
+    const content = line(text, [change.description ?? ''], false);
+    rows = [summary, content];
     show();
+    // What each box started with, as the box holds it: only what differs from this is sent.
+    const before = new Map(rows.map((r) => [r, r.value(0)]));
+    let others = [];
+    const altered = (row) => row.value(0) !== before.get(row);
     save.onclick = async () => {
+      const values = Object.fromEntries(others.filter((r) => !r.field.locked && (!r.wanted || r.wanted(0)) && altered(r))
+        .map((r) => [r.field.id, r.value(0).trim()]));
+      const sent = { ...(altered(summary) ? { summary: summary.value(0) } : {}), ...(altered(content) ? { description: content.value(0) } : {}),
+        ...(Object.keys(values).length ? { values } : {}) };
+      if (!Object.keys(sent).length) return void $('change-form').close();
       save.disabled = true;
       try {
-        await put(`/api/project/${project}/changes/${change.key}`, { summary: rows[0].value(0), description: rows[1].value(0) });
+        await put(`/api/project/${project}/changes/${change.key}`, sent);
         $('change-form').close();
         saved();
       } catch (e) {
@@ -369,6 +386,38 @@ async function openChange(release, changes, change, saved, refused) {
         status.textContent = `Not saved. ${e.message}`;
       }
     };
+
+    status.textContent = 'Reading the other fields from Jira…';
+    let now;
+    try {
+      ({ data: now } = await get(`/api/project/${project}/changes/${change.key}`));
+    } catch (e) {
+      if (request === opened) status.textContent = `The other fields could not be read; the summary and content can still be saved. ${e.message}`;
+      return;
+    }
+    if (request !== opened) return;
+    // What Jira has now replaces what the card had, unless it has been typed over.
+    for (const [row, held] of [[summary, now.summary], [content, now.description]]) {
+      if (altered(row)) continue;
+      row.inputs[0].value = held;
+      before.set(row, row.value(0));
+    }
+    others = now.fields.map((f) => {
+      const row = line(f.shown === undefined ? f : { ...f, kind: 'text', choices: undefined }, [f.shown ?? f.value], false);
+      row.more = !f.usual || SELDOM.test(f.name);
+      if (FIXED.test(f.name)) f.locked = true;
+      row.inputs[0].disabled = f.locked;
+      before.set(row, row.value(0));
+      return row;
+    });
+    rows = [summary, content, ...others];
+    tie(rows);
+    const at = document.activeElement;
+    follow();
+    draw();
+    if (at && $('change-form').contains(at)) at.focus();
+    status.replaceChildren('Only what you alter is sent, straight to Jira.',
+      ...(others.some((r) => r.field.locked) ? [' Greyed fields are edited in Jira: ', link(change)] : []));
     return;
   }
 
@@ -392,7 +441,11 @@ async function openChange(release, changes, change, saved, refused) {
   const summaries = was ? [was.title] : Array.from({ length: MOST }, (_, n) => form.kinds?.[n] ?? (n ? `Change ${n + 1}` : 'Change'));
   const content = was?.description ?? withList(`${called}${date}`, tasks);
   const fields = form.fields.map((f) => line(f, [was ? was.values[f.id] ?? '' : f.value], false));
-  for (const row of fields) row.more = !(row.field.usual || was?.values[row.field.id]);
+  for (const row of fields) {
+    row.more = !(row.field.usual || was?.values[row.field.id]);
+    row.fixed = FIXED.test(row.field.name) && Boolean(row.inputs[0].value);
+    for (const input of row.inputs) input.disabled = row.fixed;
+  }
   rows = [line({ id: 'summary', name: 'Summary', kind: 'text', required: true }, summaries, !was), line(text, [content], false), ...fields];
   tie(rows);
   counts.hidden = Boolean(was);

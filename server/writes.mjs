@@ -205,19 +205,40 @@ export async function createSprint(req, res, project) {
   json(res, 200, { sprint: { id, name, state, startDate, endDate } });
 }
 
-// New text for a release's Change.
+// What was altered in a release's Change; anything not sent is left as Jira has it.
 export async function saveChange(req, res, project, key) {
   if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
   const body = await readJson(req, 200_000).catch(() => null);
-  const summary = typeof body?.summary === 'string' ? body.summary.replace(/\s+/g, ' ').trim() : '';
-  const description = typeof body?.description === 'string' ? body.description : '';
-  if (!summary || summary.length > 255) return json(res, 400, { error: 'Enter a summary of up to 255 characters.' });
-  if (description.length > 30_000) return json(res, 400, { error: 'The content is longer than Jira takes.' });
+  const fields = {};
+  if (body?.summary !== undefined) {
+    const summary = typeof body.summary === 'string' ? body.summary.replace(/\s+/g, ' ').trim() : '';
+    if (!summary || summary.length > 255) return json(res, 400, { error: 'Enter a summary of up to 255 characters.' });
+    fields.summary = summary;
+  }
+  if (body?.description !== undefined) {
+    if (typeof body.description !== 'string' || body.description.length > 30_000) return json(res, 400, { error: 'The content is longer than Jira takes.' });
+    fields.description = body.description;
+  }
+  const values = Object.entries(body?.values ?? {});
+  if (!values.length && !Object.keys(fields).length) return json(res, 400, { error: 'Nothing was altered.' });
   // Only a Change is rewritten from here.
   if (!key.toUpperCase().startsWith(`${project.toUpperCase()}-`)) return json(res, 400, { error: 'Invalid request' });
-  const issue = await jira(`/rest/api/2/issue/${key}?fields=issuetype`);
+  const issue = await jira(`/rest/api/2/issue/${key}?fields=issuetype${values.length ? '&expand=editmeta' : ''}`);
   if (!/^change( request)?$/i.test(issue.fields.issuetype.name)) return json(res, 400, { error: `${key} is not a Change.` });
-  const reply = await write('PUT', `/rest/api/2/issue/${key}`, { fields: { summary, description } });
+  const editable = issue.editmeta?.fields ?? {};
+  for (const [id, typed] of values) {
+    const ask = !['summary', 'description'].includes(id) && Object.hasOwn(editable, id) && askNew(id, editable[id]);
+    if (!ask) return json(res, 400, { error: 'Jira no longer lets one of these fields be edited. Open the box again.' });
+    if (typed === '') {
+      if (editable[id].required) return json(res, 400, { error: `Fill in ${ask.name}.` });
+      fields[id] = ask.kind === 'many' || ask.kind === 'objects' ? [] : null;
+      continue;
+    }
+    const value = jiraValue(ask, typed);
+    if (value === undefined) return json(res, 400, { error: `${ask.name} is not filled in as Jira takes it.` });
+    fields[id] = value;
+  }
+  const reply = await write('PUT', `/rest/api/2/issue/${key}`, { fields });
   if (!reply.ok) return refused(res, reply);
   console.log(`Edited ${key}`);
   forgetIssues();

@@ -1,7 +1,7 @@
 // Which request does what.
 import { HOSTS } from './config.mjs';
 import { cached } from './jira.mjs';
-import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadChangeMoves, rememberedChangeMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, rememberedMoves, reading } from './loaders.mjs';
+import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadChangeMoves, rememberedChangeMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, loadChange, rememberedMoves, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
 import { changeForm, createSprint, saveChange, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
@@ -34,6 +34,11 @@ export async function handle(req, res) {
     if (req.method === 'POST' && planned) return await createSprint(req, res, planned[1]);
     const change = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/changes(?:\/([A-Z][A-Z0-9_]*-\d+))?$/);
     if (change?.[2] && req.method === 'PUT') return await saveChange(req, res, change[1], change[2]);
+    if (change?.[2] && req.method === 'GET') {
+      if (!change[2].startsWith(`${change[1].toUpperCase()}-`)) return json(res, 400, { error: 'Invalid request' });
+      const { data: form } = await changeForm(change[1]);
+      return json(res, 200, { data: await loadChange(change[2], form.fields ?? []) });
+    }
     const versions = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/versions(?:\/(\d{1,15}))?$/);
     if (versions && req.method === (versions[2] ? 'PUT' : 'POST')) return await saveVersion(req, res, versions[1], versions[2]);
     if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });

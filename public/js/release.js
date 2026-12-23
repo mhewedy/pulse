@@ -24,6 +24,7 @@ const PHASES = [['dev', 'Dev', 'var(--s1)'], ['qa', 'QA', 'var(--s3)'], ['done',
 const toggled = new Map();
 let showLoose = false;
 let showReleased = false;
+let showOthers = false;
 // The ticked issues, each with the version of the card it was ticked on, or null.
 const picked = new Map();
 let target = ''; // the version chosen in the bar at the bottom: an id, or 'none'
@@ -148,6 +149,8 @@ function releases(among, others) {
     list: all.map((v) => ({ ...v, here: v.main ? [...v.tagged, ...loose] : v.tagged }))
       // Old versions nothing here belongs to are left out.
       .filter((v) => v.here.length || (!v.released && (v.due === null || v.due >= startOfDay(Date.now()))))
+      // To a closed sprint, a release without any of its issues is another one, shown when asked for.
+      .map((v) => ({ ...v, other: sprint?.state === 'closed' && !v.released && !v.here.length }))
       .map((v) => ({ ...v, issues: [...v.here, ...v.outside] }))
       .sort((a, b) => Boolean(b.main) - Boolean(a.main) || (a.due ?? Infinity) - (b.due ?? Infinity)),
   };
@@ -635,6 +638,7 @@ export function renderRelease() {
   const since = new Map((activity ?? []).map((a) => [a.key, a.since]));
   const { list, loose } = releases(among, others);
   const released = list.filter((v) => v.released);
+  const elsewhere = list.filter((v) => v.other);
   body.replaceChildren(
     el('div', { className: 'release-head' },
       el('button', { type: 'button', className: 'plain primary', onclick: () => openForm() }, '+ New release'),
@@ -643,7 +647,10 @@ export function renderRelease() {
       infoButton('release'))),
     ...(apart.error ? [el('p', { className: 'muted' }, `Issues outside the sprint could not be read, so releases may be short. ${apart.error}`)] : []),
     ...(known.error ? [el('p', { className: 'muted' }, `The list of versions could not be read. ${known.error}`)] : []),
-    ...list.filter((v) => !v.released).map((release) => card(release, pace, since)),
+    ...list.filter((v) => !v.released && !v.other).map((release) => card(release, pace, since)),
+    ...(elsewhere.length ? [el('button', { type: 'button', className: 'link show-released', ariaExpanded: String(showOthers), onclick: () => { showOthers = !showOthers; render(); } },
+      `${showOthers ? '▾ Hide' : '▸ Show'} ${elsewhere.length} other open ${elsewhere.length === 1 ? 'release' : 'releases'}`)] : []),
+    ...(showOthers ? elsewhere.map((release) => card(release, pace, since)) : []),
     ...(released.length ? [el('button', { type: 'button', className: 'link show-released', ariaExpanded: String(showReleased), onclick: () => { showReleased = !showReleased; render(); } },
       `${showReleased ? '▾ Hide' : '▸ Show'} ${released.length} released`)] : []),
     ...(showReleased ? released.map((release) => card(release, pace, since)) : []),

@@ -170,6 +170,34 @@ function heldIn(ask, had) {
   return ['text', 'textarea', 'date', 'number'].includes(ask.kind) && typeof had !== 'object' ? String(had) : '';
 }
 
+// Any value of a field as words, for one that is shown but not changed here.
+const inWords = (had) => [had].flat().map((v) => (v && typeof v === 'object'
+  ? [v.name ?? v.value ?? v.displayName ?? v.key, v.child?.value].filter(Boolean).join(' – ') : v))
+  .filter((v) => v !== null && v !== undefined && v !== '').join(', ');
+
+// One Change as it is now: its text, and what it holds in each field of the form. A field Jira will not
+// let be edited now, or one whose value the box cannot show, is locked and only shown.
+export async function loadChange(key, form) {
+  const asked = ['summary', 'description', 'issuetype', ...form.map((f) => f.id)];
+  const issue = await jira(`/rest/api/2/issue/${key}?fields=${asked.join(',')}&expand=editmeta`, -6, 120_000);
+  if (!/^change( request)?$/i.test(issue.fields.issuetype.name)) throw new Error(`${key} is not a Change.`);
+  const editable = issue.editmeta?.fields ?? {};
+  return {
+    summary: issue.fields.summary,
+    description: issue.fields.description ?? '',
+    fields: form.map((f) => {
+      const had = issue.fields[f.id];
+      const ask = editable[f.id] && askNew(f.id, editable[f.id]);
+      const offered = ask || f;
+      const value = heldIn(offered, had);
+      const words = inWords(had);
+      // Only one of several could be shown, and picking another would drop the rest.
+      const hidden = words !== '' && (value === '' || (offered.kind === 'many' && had.length > 1));
+      return { ...offered, usual: f.usual, required: Boolean(editable[f.id]?.required), value, locked: !ask || hidden, ...(hidden ? { shown: words } : {}) };
+    }),
+  };
+}
+
 // What a field starts with: what the last Change had, where that is a choice rather than something written.
 function startWith(ask, had) {
   if (ask.kind === 'objects') return [had].flat().filter((v) => typeof v === 'string').join(', ');
@@ -227,7 +255,9 @@ export async function loadChangeForm(project) {
       ...o.ask,
       required: needed(o),
       usual: needed(o) || [last[o.ask.id]].flat().some((v) => v != null && v !== ''),
-      value: startWith(o.ask, last[o.ask.id]),
+      // The Service is the project's own, so it is looked for further back when the last Change has none.
+      value: startWith(o.ask, o.ask.kind === 'objects'
+        ? found.map((c) => c.fields[o.ask.id]).find((v) => [v].flat().some(Boolean)) : last[o.ask.id]),
     })),
   };
 }

@@ -106,6 +106,7 @@
 .multi .change-row:not(.shared) > .change-input { border: 2px solid var(--accent); }
 .change-input { box-sizing: border-box; height: 38px; width: 100%; max-width: none; min-width: 0; margin: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); }
 textarea.change-input { height: auto; resize: vertical; }
+.change-input:disabled { color: var(--ink-2); background: var(--tint); cursor: default; }
 #change-more { margin-bottom: 10px; }
 #change-more summary { margin-bottom: 8px; cursor: pointer; }
 .change-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px 178px; }

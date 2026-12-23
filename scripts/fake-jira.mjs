@@ -129,6 +129,20 @@ const movesFor = (issue) => (issue.fields.issuetype.name === 'Change' ? (issue.f
 let limited = false;
 const created = []; // sprints made while running
 
+// What a Change has on its screens.
+const changeFields = () => [
+    ...['summary', 'description', 'fixVersions', 'reporter'].map((id) => ({ fieldId: id, name: id, required: id !== 'description' })),
+    { fieldId: 'customfield_2', name: 'Risk', required: true, schema: { type: 'option' }, allowedValues: [{ id: '7', value: 'Low' }, { id: '8', value: 'High' }] },
+    { fieldId: 'customfield_3', name: 'Delivery', required: true, schema: { type: 'option' }, allowedValues: [{ id: '31', value: 'Application' }, { id: '32', value: 'Both' }] },
+    { fieldId: 'customfield_4', name: 'Service', schema: { type: 'any', custom: 'x:rlabs-customfield-default-object' } },
+    { fieldId: 'customfield_5', name: 'Planned start', schema: { type: 'datetime', custom: 'x:datetime' } },
+    { fieldId: 'customfield_6', name: 'Justification', schema: { type: 'string', custom: 'x:textarea' } },
+    ...(tightened ? [{ fieldId: 'customfield_8', name: 'Approver note', required: true, schema: { type: 'string', custom: 'x:textfield' } }] : []),
+    { fieldId: 'customfield_9', name: 'Is there a change in the database?', schema: { type: 'option' }, allowedValues: [{ id: '91', value: 'Yes' }, { id: '92', value: 'No' }] },
+    { fieldId: 'customfield_10', name: 'Impacted Tables and Columns', schema: { type: 'string', custom: 'x:textarea' } },
+    { fieldId: 'customfield_7', name: 'A table', schema: { type: 'string', custom: 'x:stagil-table-field' } },
+  ];
+
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
   const send = (status, body, headers = {}) => {
@@ -141,20 +155,7 @@ createServer(async (req, res) => {
   if (req.method !== 'GET') console.log('WRITE', req.method, pathname, text);
 
   if (pathname === '/rest/api/2/issue/createmeta/ORB/issuetypes') return send(200, { values: [{ id: '1', name: 'Task' }, { id: '50', name: 'Change' }], isLast: true });
-  if (pathname === '/rest/api/2/issue/createmeta/ORB/issuetypes/50') {
-    return send(200, { isLast: true, values: [
-      ...['summary', 'description', 'fixVersions', 'reporter'].map((id) => ({ fieldId: id, name: id, required: id !== 'description' })),
-      { fieldId: 'customfield_2', name: 'Risk', required: true, schema: { type: 'option' }, allowedValues: [{ id: '7', value: 'Low' }, { id: '8', value: 'High' }] },
-      { fieldId: 'customfield_3', name: 'Delivery', required: true, schema: { type: 'option' }, allowedValues: [{ id: '31', value: 'Application' }, { id: '32', value: 'Both' }] },
-      { fieldId: 'customfield_4', name: 'Service', schema: { type: 'any', custom: 'x:rlabs-customfield-default-object' } },
-      { fieldId: 'customfield_5', name: 'Planned start', schema: { type: 'datetime', custom: 'x:datetime' } },
-      { fieldId: 'customfield_6', name: 'Justification', schema: { type: 'string', custom: 'x:textarea' } },
-      ...(tightened ? [{ fieldId: 'customfield_8', name: 'Approver note', required: true, schema: { type: 'string', custom: 'x:textfield' } }] : []),
-      { fieldId: 'customfield_9', name: 'Is there a change in the database?', schema: { type: 'option' }, allowedValues: [{ id: '91', value: 'Yes' }, { id: '92', value: 'No' }] },
-      { fieldId: 'customfield_10', name: 'Impacted Tables and Columns', schema: { type: 'string', custom: 'x:textarea' } },
-      { fieldId: 'customfield_7', name: 'A table', schema: { type: 'string', custom: 'x:stagil-table-field' } },
-    ] });
-  }
+  if (pathname === '/rest/api/2/issue/createmeta/ORB/issuetypes/50') return send(200, { isLast: true, values: changeFields() });
   if (pathname === '/rest/api/2/search' && /cf\[31\] is not EMPTY/.test(new URL(req.url, 'http://localhost').searchParams.get('jql') ?? '')) {
     return send(200, { total: 3, issues: ['store:store-api:master', 'store:store-web:master', 'store:store-api:master'].map((v) => ({ fields: { customfield_31: v } })) });
   }
@@ -169,6 +170,7 @@ createServer(async (req, res) => {
     if (body.fields.summary.includes('refuse')) return send(400, { errorMessages: ['Jira does not like this Change.'] });
     const made = add(body.fields.summary, 'Change', 'Open', null);
     made.fields.description = body.fields.description;
+    Object.assign(made.fields, body.fields, { issuetype: made.fields.issuetype });
     console.log('CHANGE', JSON.stringify(body.fields));
     // Some of what its later moves show is filled in already.
     Object.assign(made.fields, { customfield_31: 'store:store-web:master', customfield_32: { id: '2' }, customfield_33: '2026-12-17T16:19:00.000+0300', customfield_34: { id: '42', child: { id: '44' } } });
@@ -209,7 +211,9 @@ createServer(async (req, res) => {
   if (one) {
     if (req.method === 'GET') {
       const transitions = one.key === 'ORB-3' ? [{ ...close, fields: reason }] : movesFor(one);
-      return send(200, { ...one, transitions });
+      // Planned start is on the create screen only, so it cannot be edited.
+      const editmeta = { fields: Object.fromEntries(changeFields().filter((f) => f.schema && f.fieldId !== 'customfield_5').map((f) => [f.fieldId, f])) };
+      return send(200, { ...one, transitions, editmeta });
     }
     if (req.method === 'POST') {
       console.log('MOVE', one.key, JSON.stringify(body));
@@ -217,7 +221,7 @@ createServer(async (req, res) => {
       one.fields.status.name = deploys.find((d) => d.id === body.transition.id)?.to.name ?? (body.transition.id === start.id ? 'In Progress' : 'Done');
       return send(204);
     }
-    if (req.method === 'PUT' && !pathname.endsWith('/assignee') && body?.fields?.summary) {
+    if (req.method === 'PUT' && !pathname.endsWith('/assignee') && body?.fields) {
       Object.assign(one.fields, body.fields);
       return send(204);
     }
