@@ -4,6 +4,8 @@
 
 <p align="center"><img src="docs/banner.png" alt="Pulse: your Jira sprint, live in one window"></p>
 
+https://github.com/user-attachments/assets/7aaf38ac-a440-4be4-a229-d013c6bd5afc
+
 Live view of a Jira sprint: tasks per assignee and status. It reads from Jira, and changes something there only when you press a button: creating an issue, reassigning, or moving a status or sprint.
 
 ## What it does
