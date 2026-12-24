@@ -66,7 +66,8 @@ export function changeSection(release, changes, saved) {
     el('div', { className: 'changes-head' },
       el('b', {}, 'Changes'),
       el('span', { className: 'count' }, changes.length ? String(changes.length) : coming.length ? '…' : 'none yet'),
-      el('button', { type: 'button', className: 'add', onclick: () => openChange(release, changes, null, saved) }, '+ Add change')),
+      // Nothing is added to what has already gone out.
+      ...(release.released ? [] : [el('button', { type: 'button', className: 'add', onclick: () => openChange(release, changes, null, saved) }, '+ Add change')])),
     ...(changes.length || coming.length ? [el('div', { className: 'changes-list' }, el('table', {}, el('tbody', {}, ...changes.map((change, at) => el('tr', {},
       dot(at),
       el('td', { className: 'c-name', dir: 'auto' }, change.summary),

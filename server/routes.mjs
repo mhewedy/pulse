@@ -1,7 +1,7 @@
 // Which request does what.
 import { HOSTS } from './config.mjs';
 import { cached } from './jira.mjs';
-import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadChangeMoves, rememberedChangeMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, loadChange, rememberedMoves, reading } from './loaders.mjs';
+import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadChangeMoves, rememberedChangeMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, loadReleaseChanges, loadChange, rememberedMoves, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, readSetting } from './db.mjs';
 import { json } from './http.mjs';
 import { changeForm, createSprint, saveChange, putFeatures, putHidden, putPerson, putSettings, saveVersion } from './writes.mjs';
@@ -49,6 +49,10 @@ export async function handle(req, res) {
     if (shipping) {
       // Named like a sprint's answers, so a change made in Jira drops it too.
       return json(res, 200, await cached(`${shipping[1]} sprint releases`, 300_000, () => loadReleaseIssues(shipping[1]), { fresh }));
+    }
+    const went = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/versions\/(\d{1,15})\/changes$/);
+    if (went) {
+      return json(res, 200, await cached(`${went[1]} sprint releases ${went[2]}`, 300_000, () => loadReleaseChanges(went[1], went[2]), { fresh }));
     }
     if (features) return json(res, 200, { data: readSetting(`features ${features[1]}`) });
     const far = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/stats\/progress$/);

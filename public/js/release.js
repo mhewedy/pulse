@@ -43,7 +43,29 @@ function usualWiki(release, project) {
 let apart = { project: '', list: [], read: 0, at: 0, error: '' }; // every issue of the unreleased versions
 let readingApart = false;
 
-export const forgetVersions = () => { known.at = 0; apart.at = 0; };
+const past = new Map(); // the Changes of released versions, read as their cards are opened
+export const forgetVersions = () => {
+  known.at = 0;
+  apart.at = 0;
+  for (const kept of past.values()) kept.at = 0;
+};
+
+// What is known of a released version's Changes, asking again once it has aged.
+function changesOf(id) {
+  const project = $('project').value;
+  const key = `${project}/${id}`;
+  const kept = past.get(key) ?? { list: [], read: 0, error: '' };
+  past.set(key, kept);
+  if (!kept.reading && !(Date.now() - kept.at < 60_000)) {
+    const fresh = kept.at === 0 ? '?fresh' : '';
+    kept.reading = true;
+    get(`/api/project/${project}/versions/${id}/changes${fresh}`)
+      .then(({ data, fetchedAt }) => Object.assign(kept, { list: data, read: fetchedAt, error: '' }),
+        (e) => Object.assign(kept, { error: e.message }))
+      .then(() => { Object.assign(kept, { at: Date.now(), reading: false }); render(); });
+  }
+  return { error: kept.error, list: withChanges(kept.list, kept.read).filter((i) => i.versions.some((v) => v.id === id)) };
+}
 
 // Asked again after a minute; the server answers from its cache until a change or five minutes.
 async function readApart() {
@@ -274,6 +296,9 @@ function card(release, pace, since) {
   }
   const open = toggled.get(release.id) ?? Boolean(release.main);
   const flip = (id, was) => () => { toggled.set(id, !was); render(); };
+  // A released version keeps its Changes on show; they no longer count towards anything.
+  const gone = release.released && !release.unnamed && open ? changesOf(release.id) : null;
+  const saved = () => { forgetVersions(); render(); };
 
   const today = startOfDay(Date.now());
   const when = release.due === null ? 'No release date in Jira'
@@ -365,7 +390,9 @@ function card(release, pace, since) {
         ] : []))),
     ...(open ? [
       ...(verdict.why ? [el('p', { className: 'muted why' }, verdict.why)] : []),
-      ...(changes ? changeSection(release, changes, () => { forgetVersions(); render(); }) : []),
+      ...(changes ? changeSection(release, changes, saved) : []),
+      ...(gone?.list.length ? changeSection(release, gone.list, saved) : []),
+      ...(gone?.error ? [el('p', { className: 'muted why' }, `Its Changes could not be read. ${gone.error}`)] : []),
       ...(release.here.length ? [el('h4', {}, `In ${sprint?.name} · ${release.here.length}`,
         link('All', 'all of these', jql.here()),
         ...(unfinished.length ? [link(`Not done (${unfinished.length})`, 'those not done', jql.here(NOT_DONE))] : []),

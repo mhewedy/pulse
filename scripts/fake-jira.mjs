@@ -266,6 +266,11 @@ createServer(async (req, res) => {
     const found = issues.filter((i) => i.fields.fixVersions?.some((v) => !v.released));
     return send(200, { total: found.length, issues: found });
   }
+  const tagged = pathname === '/rest/api/2/search' && /fixVersion = (\d+)/.exec(decodeURIComponent(req.url.replace(/\+/g, ' ')));
+  if (tagged) {
+    const found = issues.filter((i) => i.fields.fixVersions?.some((v) => v.id === tagged[1]));
+    return send(200, { total: found.length, issues: found });
+  }
   if (pathname === '/rest/agile/1.0/sprint/24/issue' || pathname === '/rest/api/2/search') {
     // A search of the whole project (the Project tab) sees the older issues too; the sprint's own never do.
     const jql = new URL(req.url, 'http://localhost').searchParams.get('jql') ?? '';

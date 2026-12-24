@@ -123,13 +123,21 @@ function changeFacts(issue, ids) {
   };
 }
 
+const isChangeType = (name) => /^change( request)?$/i.test(name);
+
 // Everything in the versions not yet released, whichever sprint it is in, if any.
-export async function loadReleaseIssues(project) {
+export const loadReleaseIssues = (project) => releaseSearch(`project = "${project}" AND fixVersion in unreleasedVersions("${project}")`);
+
+// The Changes a released version went out with. Asked for one version at a time, when its card is open.
+export const loadReleaseChanges = async (project, version) =>
+  (await releaseSearch(`project = "${project}" AND fixVersion = ${version}`)).filter((i) => isChangeType(i.type));
+
+async function releaseSearch(query) {
   const fields = await jira('/rest/api/2/field');
   const sprintField = fields.find((f) => f.schema?.custom === 'com.pyxis.greenhopper.jira:gh-sprint')?.id;
   const ids = Object.fromEntries(Object.entries(ON_CHANGE).map(([name, like]) => [name, fields.find((f) => like.test(f.name))?.id]));
   const extra = [sprintField, ...Object.values(ids)].filter(Boolean).map((id) => `,${id}`).join('');
-  const jql = encodeURIComponent(`project = "${project}" AND fixVersion in unreleasedVersions("${project}")`);
+  const jql = encodeURIComponent(query);
   const all = [];
   let page;
   do {
@@ -141,7 +149,7 @@ export async function loadReleaseIssues(project) {
     ...asIssue(issue),
     sprintName: sprintOf(issue.fields[sprintField]),
     // Only a Change's text and facts are used, and the others' would only make the answer bigger.
-    ...(/^change( request)?$/i.test(issue.fields.issuetype.name) ? changeFacts(issue, ids) : {}),
+    ...(isChangeType(issue.fields.issuetype.name) ? changeFacts(issue, ids) : {}),
   }));
 }
 
