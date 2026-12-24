@@ -229,16 +229,12 @@ function linkify(text) {
   return [...parts, text.slice(done)];
 }
 
-// The release's description: two lines until asked for the rest.
+// The release's description on one line, before Edit: its first line, shortened by the width.
 function about(release) {
-  const id = `${release.id}:about`;
-  const whole = toggled.get(id) ?? false;
-  const text = el('p', { className: whole ? '' : 'clipped', dir: 'auto' }, ...linkify(release.description.trim()));
-  const more = el('button', { type: 'button', className: 'link', ariaExpanded: String(whole), hidden: !whole,
-    onclick: () => { toggled.set(id, !whole); render(); } }, whole ? 'Show less' : 'Show more');
-  // Offered only when something is cut off, which depends on the width.
-  if (!whole) new ResizeObserver(() => { more.hidden = text.scrollHeight <= text.clientHeight + 1; }).observe(text);
-  return el('div', { className: 'about' }, text, more);
+  const whole = release.description?.trim() ?? '';
+  if (!whole) return [];
+  const [first, ...rest] = whole.split(/\r?\n/);
+  return [el('span', { className: 'about', dir: 'auto', title: whole }, ...linkify(rest.length ? `${first} …` : first))];
 }
 
 // What stands between a version and its release: its tasks, its Changes where the project has them, and the release.
@@ -343,8 +339,12 @@ function card(release, pace, since) {
         ...(release.unnamed ? [] : [el('span', { className: `version-state${release.released ? ' ok' : ''}`, title: 'Status of this version in Jira' },
           release.released ? 'Released' : 'Unreleased')]),
         ...(release.main && !release.unnamed ? [el('span', { className: 'version-state plain-state' }, 'Sprint release')] : []),
-        el('span', { className: 'muted' }, when, ...(release.unnamed || release.released ? [] : [' · ',
-          el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]))),
+        // The date, the description and, after them, the button that changes all three.
+        el('span', { className: 'release-line' },
+          el('span', { className: 'muted when' }, when),
+          ...about(release).flatMap((text) => [el('span', { className: 'muted', ariaHidden: 'true' }, '·'), text]),
+          ...(release.unnamed || release.released ? [] : [el('span', { className: 'muted', ariaHidden: 'true' }, '·'),
+            el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]))),
       el('div', { className: 'release-verdict' },
         ...(release.unnamed || release.released ? [] : [el('button', { type: 'button', className: 'plain', onclick: () => addTasks(release) }, '+ Add tasks')]),
         // Its page in Jira, which lists everything in it.
@@ -364,7 +364,6 @@ function card(release, pace, since) {
             untagged === 1 ? 'Tag it' : `Tag all ${untagged}`),
         ] : []))),
     ...(open ? [
-      ...(release.description?.trim() ? [about(release)] : []),
       ...(verdict.why ? [el('p', { className: 'muted why' }, verdict.why)] : []),
       ...(changes ? changeSection(release, changes, () => { forgetVersions(); render(); }) : []),
       ...(release.here.length ? [el('h4', {}, `In ${sprint?.name} · ${release.here.length}`,

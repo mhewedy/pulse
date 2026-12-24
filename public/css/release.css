@@ -124,10 +124,12 @@ textarea.change-input { height: auto; resize: vertical; }
 .feature-row input[type="text"] { box-sizing: border-box; width: 100%; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); }
 .release .search-link { display: inline-flex; gap: 2px; align-items: baseline; font-weight: 500; }
 
-/* The release's own description. */
-.release .about { font-size: 13px; margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: var(--tint); }
-.release .about p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.release .about p.clipped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* The release's own description, on the title's line: it is what gives way when space runs out. */
+.release .release-title { flex: 1 1 460px; min-width: 0; }
+.release-line { display: flex; flex: 1 1 320px; gap: 6px; align-items: baseline; min-width: 0; white-space: nowrap; }
+.release-line .when { flex: none; }
+.release-line .about { overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; min-width: 6ch; padding: 1px 9px; border-radius: 6px; font-weight: 500; color: var(--ink); background: var(--tint); }
+.release-line button { flex: none; }
 
 /* The picker of what to add to a release. */
 #add-tasks { width: min(640px, calc(100vw - 32px)); }
