@@ -3,7 +3,7 @@ import { jira, write, whoIs, cached, forgetIssues, forgetAll, forgetOne } from '
 import { connection, saveConnection } from './settings.mjs';
 import { movesFrom, sprintBoard, loadChangeForm } from './loaders.mjs';
 import { askFor, askNew, jiraValue, wanted } from './fields.mjs';
-import { ROLES, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from './db.mjs';
+import { isGroup, madeGroups, saveGroups, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from './db.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
 
 // Jira reports a problem with a field under the field's id, so name the field in the message.
@@ -352,12 +352,23 @@ export async function putHiddenReleases(req, res, project) {
   json(res, 200, { data: kept });
 }
 
+export async function putGroups(req, res) {
+  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
+  const list = (await readJson(req).catch(() => null))?.groups;
+  const names = new Set(['dev', 'qa']);
+  const fits = (g) => typeof g?.name === 'string' && g.name.trim() === g.name && g.name.length > 0 && g.name.length <= 20
+    && ['', 'DEV', 'QA'].includes(g.on) && !names.has(g.name.toLowerCase()) && Boolean(names.add(g.name.toLowerCase()));
+  if (!Array.isArray(list) || list.length > 20 || !list.every(fits)) return json(res, 400, { error: 'Invalid list of groups' });
+  saveGroups(list.map(({ name, on }) => ({ name, on })));
+  json(res, 200, { data: { groups: madeGroups(), people: allPeople() } });
+}
+
 export async function putPerson(req, res, username) {
   if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
   const body = await readJson(req).catch(() => null);
   const role = body?.role ?? '';
   const note = typeof body?.note === 'string' ? body.note.trim() : '';
-  if (!body || !ROLES.has(role) || note.length > 500) return json(res, 400, { error: 'Invalid role or note' });
+  if (!body || !isGroup(role) || note.length > 500) return json(res, 400, { error: 'Invalid role or note' });
   const text = (value) => (typeof value === 'string' ? value.slice(0, 200) : '');
   savePerson(username, { role, note, name: text(body.name), jiraKey: text(body.jiraKey) });
   json(res, 200, { data: allPeople() });

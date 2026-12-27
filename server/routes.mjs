@@ -2,9 +2,9 @@
 import { HOSTS } from './config.mjs';
 import { cached } from './jira.mjs';
 import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadChangeMoves, rememberedChangeMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, loadReleaseChanges, loadChange, rememberedMoves, reading } from './loaders.mjs';
-import { allPeople, hiddenIn, readSetting } from './db.mjs';
+import { allPeople, hiddenIn, madeGroups, readSetting } from './db.mjs';
 import { json } from './http.mjs';
-import { changeForm, createSprint, saveChange, putFeatures, putHidden, putHiddenReleases, putPerson, putSettings, saveVersion } from './writes.mjs';
+import { changeForm, createSprint, saveChange, putFeatures, putGroups, putHidden, putHiddenReleases, putPerson, putSettings, saveVersion } from './writes.mjs';
 import { handlePending } from './queue.mjs';
 import { connectionStatus } from './settings.mjs';
 import { serveFile, version, RELEASE } from './files.mjs';
@@ -21,6 +21,7 @@ export async function handle(req, res) {
       if (req.method === 'PUT') return await putSettings(req, res);
       if (req.method === 'GET') return json(res, 200, connectionStatus());
     }
+    if (pathname === '/api/groups' && req.method === 'PUT') return await putGroups(req, res);
     const queued = pathname.match(/^\/api\/pending(?:\/(\d{1,15}|history))?$/);
     if (queued) return await handlePending(req, res, queued[1]);
     const person = pathname.match(/^\/api\/(people|user)\/([^/]{1,200})$/);
@@ -87,6 +88,7 @@ export async function handle(req, res) {
     if (history) {
       return json(res, 200, await cached(`history ${history[1]}`, 300_000, () => loadHistory(history[1].split(','))));
     }
+    if (pathname === '/api/groups') return json(res, 200, { data: madeGroups() });
     if (pathname === '/api/people') return json(res, 200, { data: allPeople() });
     if (hide && !hide[2]) return json(res, 200, { data: hiddenIn(hide[1]) });
     if (person?.[1] === 'user') {

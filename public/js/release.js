@@ -62,35 +62,53 @@ async function keepHidden(ids, prefixes) {
   }
 }
 
-// Hide, or bring back. A release that shares the start of its name with others asks which is meant.
+// Hide, or bring back. A release that shares the start of its name with others opens a menu to say which.
+const hideKey = (release) => `${release.id}:hide`;
+function openHide(release, on) {
+  toggled.set(hideKey(release), on);
+  render();
+  document.querySelector(on ? '.hide-menu button' : `[data-hide="${release.id}"]`)?.focus();
+}
+// A click anywhere else closes the menu.
+document.addEventListener('click', (event) => {
+  if (!document.querySelector('.hide-menu') || event.target.closest('.hide-how')) return;
+  for (const key of toggled.keys()) if (String(key).endsWith(':hide')) toggled.delete(key);
+  render();
+});
+
 function hideButtons(release) {
   if (release.unnamed || !hidden.read) return [];
   const button = (text, onclick, more = {}) => el('button', { type: 'button', className: 'link', onclick, ...more }, text);
+  const family = (prefix) => prefix.replace(/[-_ .]+$/, '');
   const rule = ruleFor(release);
   if (isHidden(release)) {
-    return [button(rule ? `Unhide all “${rule}”` : 'Unhide', () => keepHidden(
+    return [button(rule ? `Show all ${family(rule)} releases` : 'Unhide', () => keepHidden(
       hidden.ids.filter((id) => id !== release.id), hidden.prefixes.filter((p) => !release.name.startsWith(p))))];
   }
   const prefix = prefixOf(release.name);
   const only = () => keepHidden([...hidden.ids, release.id], hidden.prefixes);
-  const asking = `${release.id}:hide`;
-  const choose = (on) => {
-    toggled.set(asking, on);
-    render();
-    document.querySelector(`[data-hide="${release.id}"]`)?.focus();
+  const open = Boolean(prefix && toggled.get(hideKey(release)));
+  const trigger = button(prefix ? 'Hide ▾' : 'Hide', prefix ? () => openHide(release, !open) : only,
+    prefix ? { ariaExpanded: String(open) } : {});
+  trigger.dataset.hide = release.id;
+  const item = (title, note, act) => el('button', { type: 'button', onclick: () => { toggled.delete(hideKey(release)); act(); } },
+    el('b', {}, title), el('span', { className: 'muted' }, note));
+  // Arrows move between the two choices and Escape closes, as in any menu.
+  const keys = (event) => {
+    if (event.key === 'Escape') { event.stopPropagation(); return openHide(release, false); }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const items = [...event.currentTarget.querySelectorAll('.hide-menu button')];
+    const at = items.indexOf(document.activeElement);
+    items[(at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
   };
-  if (!prefix || !toggled.get(asking)) {
-    return [button('Hide', prefix ? () => choose(true) : only, prefix ? { ariaExpanded: 'false' } : {})].map((b) => {
-      b.dataset.hide = release.id;
-      return b;
-    });
-  }
-  const one = button('Only this one', () => { toggled.delete(asking); only(); });
-  one.dataset.hide = release.id;
-  return [el('span', { className: 'hide-how', onkeydown: (event) => { if (event.key === 'Escape') choose(false); } },
-    el('span', { className: 'muted' }, 'Hide:'), one,
-    button(`All “${prefix}” releases`, () => { toggled.delete(asking); keepHidden(hidden.ids, [...hidden.prefixes, prefix]); }),
-    button('Cancel', () => choose(false)))];
+  return [el('span', { className: 'hide-how', ...(open ? { onkeydown: keys } : {}) }, trigger,
+    ...(open ? [el('div', { className: 'hide-menu' },
+      item('Hide this release', `Only ${release.name}`, only),
+      item(`Hide all ${family(prefix)} releases`, `Every name starting “${prefix}”, new ones too`,
+        () => keepHidden(hidden.ids, [...hidden.prefixes, prefix])),
+      el('small', { className: 'muted' }, 'Only in Pulse, not in Jira · Esc to close'))] : []))];
 }
 // The ticked issues, each with the version of the card it was ticked on, or null.
 const picked = new Map();

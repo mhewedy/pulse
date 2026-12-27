@@ -132,7 +132,13 @@ textarea.change-input { height: auto; resize: vertical; }
 .release-line button { flex: none; }
 
 .release.unwanted { border: 1px dashed var(--line); box-shadow: none; }
-.hide-how { display: inline-flex; flex: none; gap: 8px; align-items: baseline; }
+.hide-how { position: relative; flex: none; }
+.hide-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 3; width: 300px; padding: 5px; white-space: normal; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 14px 36px rgba(16, 22, 34, .18); }
+.hide-menu button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; text-align: left; color: var(--ink); cursor: pointer; }
+.hide-menu button:hover, .hide-menu button:focus-visible { background: var(--tint); }
+.hide-menu button b { display: block; font-weight: 600; }
+.hide-menu button span { display: block; font-size: 12px; }
+.hide-menu small { display: block; margin-top: 4px; padding: 6px 10px 2px; border-top: 1px solid var(--line); font-size: 11px; }
 
 /* The picker of what to add to a release. */
 #add-tasks { width: min(640px, calc(100vw - 32px)); }

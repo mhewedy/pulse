@@ -3,7 +3,7 @@ import { $, el, countBy, notice } from './dom.js';
 import { get } from './api.js';
 import { ORDER } from './rules.js';
 import { renderActivity } from './activity.js';
-import { activity, issues, sprints, setIssues, setSprints, setMembers, setTags, setHiddenIds, setSelection, setActivity, setFeatures, onRender, render } from './state.js';
+import { activity, issues, sprints, setIssues, setSprints, setMembers, setTags, setGroups, setHiddenIds, setSelection, setActivity, setFeatures, onRender, render } from './state.js';
 import { renderFeatures } from './features.js';
 import { renderOverview } from './overview.js';
 import { renderMatrix } from './matrix.js';
@@ -17,6 +17,7 @@ import { initKeys } from './keys.js';
 import { initHelp } from './help.js';
 import { busy, startPending, renderPending, onCreated } from './pending.js';
 import { param, setParams } from './url.js';
+import { renderTeam } from './team.js';
 import { openSprintForm, sprintOptions, NEW_SPRINT } from './sprint.js';
 
 initInfo();
@@ -41,13 +42,16 @@ onRender(() => {
   renderRelease();
   renderProject();
   renderPending();
+  renderTeam();
 });
 
 let latest = 0;
 
 async function loadTags() {
   try {
-    setTags((await get('/api/people')).data);
+    const [made, people] = await Promise.all([get('/api/groups'), get('/api/people')]);
+    setGroups(made.data);
+    setTags(people.data);
     if (issues.length) render();
   } catch (e) {
     notice(e.message);

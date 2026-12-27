@@ -9,6 +9,21 @@ dialog button.primary { font-weight: 600; white-space: nowrap; color: var(--surf
 dialog button:disabled { opacity: .5; cursor: default; }
 dialog input[type="checkbox"], dialog input[type="radio"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 dialog input:disabled { cursor: default; }
+/* The team: one short line for each group and each person. */
+#team { width: min(460px, 94vw); }
+#team-about { margin: -8px 0 0; font-size: 13px; }
+#team h3 { margin: 18px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+.team-line { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.team-line[hidden] { display: none; }
+.team-line bdi { flex: 1; min-width: 0; }
+.team-line .role { min-width: 44px; margin: 0 auto 0 0; padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 700; text-align: center; color: var(--ink-2); background: var(--tint); }
+.team-line .role.dev { color: var(--accent); }
+.team-line .role.qa { color: var(--qa); background: var(--qa-tint); }
+.team-end { margin-left: auto; }
+.team-line select, #team-name { box-sizing: border-box; width: 150px; margin: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); }
+#team-name { flex: 1; }
+.team-line select.need { border: 2px solid var(--accent); }
+#team-add { margin-top: 8px; }
 dialog::backdrop { background: rgba(16, 22, 34, .4); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 16px; }
 dt { color: var(--ink-2); }

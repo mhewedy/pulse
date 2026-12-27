@@ -21,6 +21,9 @@
 #board-filter select { display: block; width: 100%; max-width: none; margin: 4px 0 0; }
 #board-filter label.tick { margin: 0; color: var(--ink); }
 #board-count { margin-left: auto; }
+#board-flag { padding: 5px 11px; border: 1px solid color-mix(in srgb, var(--alert) 35%, var(--surface)); border-radius: 999px; font: inherit; font-weight: 600; color: var(--alert); background: var(--surface); cursor: pointer; }
+#board-flag[aria-pressed="true"] { color: var(--surface); background: var(--alert); border-color: var(--alert); }
+#board-flag[hidden] { display: none; }
 /* The card search: a pill with a magnifier, and its shortcut until you are in it. */
 .search { position: relative; display: inline-flex; align-items: center; }
 .search svg { position: absolute; left: 12px; width: 15px; height: 15px; fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-linecap: round; pointer-events: none; }
@@ -114,5 +117,6 @@
 
 /* The Team tab holds the table alone; its warnings are counted on the tab. */
 #view-team > section:first-child { margin-top: 0; }
+#team-warn:hover { text-decoration: underline; }
 #team-warn { margin-left: 4px; font-size: 12px; font-weight: 600; color: var(--alert); }
 #board h3 .avatar { display: inline-grid; width: 26px; height: 26px; margin-right: 8px; vertical-align: middle; }

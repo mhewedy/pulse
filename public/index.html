@@ -109,6 +109,7 @@
         <button type="button" data-as="cards">Cards</button>
         <button type="button" data-as="counts">Counts</button>
       </div>
+      <button type="button" class="plain" id="team-button" title="Who is in which group">Team</button>
     <div class="board-bar">
       <span class="search">
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
@@ -123,6 +124,7 @@
           <label class="tick"><input type="checkbox" id="board-group"> Group by person</label>
         </div>
       </details>
+      <button type="button" id="board-flag" aria-pressed="false" title="Only the cards with a ⚠ (w)" hidden></button>
       <button type="button" class="link" id="board-reset" hidden>Reset filters</button>
       <span id="board-count"></span>
       <button type="button" class="link" id="pick-all" hidden></button>
@@ -342,15 +344,34 @@
   </form>
 </dialog>
 
+<dialog id="team" aria-labelledby="team-title">
+  <h2 id="team-title">Your team</h2>
+  <p class="muted" id="team-about"></p>
+  <form id="team-form">
+    <h3>Groups</h3>
+    <div id="team-groups"></div>
+    <button type="button" class="link" id="team-add">+ Add group</button>
+    <div id="team-new" class="team-line" hidden>
+      <input id="team-name" maxlength="20" placeholder="Group name" aria-label="Group name" autocomplete="off">
+      <select id="team-on" aria-label="What it works on"></select>
+      <button type="button" class="plain" id="team-add-go">Add</button>
+    </div>
+    <h3 id="team-count"></h3>
+    <div id="team-people"></div>
+    <div class="actions">
+      <span id="team-error" role="alert"></span>
+      <button type="button" class="plain" id="team-later">Later</button>
+      <button type="submit" class="plain primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="person" aria-labelledby="person-name">
   <h2 id="person-name" dir="auto"></h2>
   <dl id="person-info"></dl>
   <form id="person-form">
     <label>Role
       <select id="person-role">
-        <option value="">—</option>
-        <option>DEV</option>
-        <option>QA</option>
       </select>
     </label>
     <label>Note <textarea id="person-note" rows="3" maxlength="500"></textarea></label>

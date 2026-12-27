@@ -1,7 +1,7 @@
 // The popup behind a name: Jira details, role and note.
 import { $, el, countBy } from './dom.js';
 import { get, put } from './api.js';
-import { issues, tags, setTags, render } from './state.js';
+import { issues, tags, allGroups, setTags, render } from './state.js';
 
 let editing = null; // username shown in the dialog
 
@@ -10,7 +10,8 @@ const info = (label, value) => [el('dt', {}, label), el('dd', {}, value)];
 export async function openPerson(id, name) {
   editing = id;
   $('person-name').textContent = name;
-  $('person-role').value = tags[id]?.role ?? '';
+  $('person-role').replaceChildren(el('option', { value: '' }, '—'), ...allGroups().map((g) => el('option', { value: g.name }, g.name)));
+  $('person-role').value = tags[id]?.group ?? '';
   $('person-note').value = tags[id]?.note ?? '';
   $('person-error').textContent = '';
 

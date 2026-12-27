@@ -86,6 +86,7 @@ function press(event) {
       (current()?.parentElement.querySelector('.add') ?? document.querySelector('#board .add'))?.click();
     };
   }
+  if (code === 'KeyW') return () => !$('team-warn').hidden && $('team-warn').click();
   if (!onBoard()) return null;
   const card = current();
   if (STEPS[code]) {
@@ -115,6 +116,16 @@ document.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && dialog.contains(event.target)) enter(event, dialog);
     return;
   }
+  // Ctrl+Tab goes on to the next tab, with Shift to the one before. A web browser keeps these keys
+  // for its own tabs, so they arrive in the desktop app.
+  if (event.key === 'Tab' && event.ctrlKey && !event.metaKey && !event.altKey) {
+    const tabs = [...document.querySelectorAll('.views button')].filter((b) => b.checkVisibility());
+    if (!tabs.length) return;
+    event.preventDefault();
+    const at = tabs.findIndex((b) => b.ariaPressed === 'true');
+    tabs[(at + (event.shiftKey ? -1 : 1) + tabs.length) % tabs.length].click();
+    return;
+  }
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
   const run = press(event);
   if (!run) return;
@@ -133,6 +144,7 @@ $('board-search').addEventListener('keydown', (event) => {
 export const shortcuts = [
   ['j k h l, arrows', 'Move between cards'], ['Enter', 'Open the card'], ['a / s', 'Open it on Assignee / Status'],
   ['c / o', 'Copy the number / open in Jira'], ['/', 'Search'], ['1 – 5', 'Switch tabs'], ['n / r', 'New issue / refresh'],
+  ['w', 'Cards that need action'], ['Ctrl+Tab / Ctrl+Shift+Tab', 'Next / previous tab (desktop app)'],
   ['Enter in a box', 'Its main button (Ctrl+Enter in long text)'], ['Esc', 'Close'], ['?', 'This list'],
 ];
 

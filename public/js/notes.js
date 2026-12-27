@@ -1,5 +1,10 @@
 // What's new, newest first. Add an entry with each release.
 export const NOTES = [
+  { version: '0.1.52', changes: ['Board: Team button to put people in groups, including your own; asked once per project.', 'Board: press the ⚠ count (or w) to see only the cards that need action.', 'Ctrl+Tab and Ctrl+Shift+Tab move between tabs in the desktop app.', 'Release: Hide opens a clearer menu.'] },
+  { version: '0.1.51', changes: ['Release: hide releases you do not follow.'] },
+  { version: '0.1.50', changes: ['Release: released versions show their Changes.'] },
+  { version: '0.1.49', changes: ['Release: readable task rows on narrow windows.'] },
+  { version: '0.1.48', changes: ['Release: the description sits on the title line, before Edit.'] },
   { version: '0.1.47', changes: ['Release: saving a Change\'s fields works; a failed save shows in red.'] },
   { version: '0.1.46', changes: ['Release: edit all of a Change\'s fields; Service is read-only.', 'Release: a closed sprint shows its own releases, the other open ones behind a link.'] },
   { version: '0.1.45', changes: ['Release: an unreleased version shows its steps (tasks, Change closed, released), so a green bar no longer looks shipped.'] },

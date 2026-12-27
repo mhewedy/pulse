@@ -67,7 +67,7 @@ export function renderMatrix(statuses) {
   const warnings = issues.filter((i) => !isHidden(i.assignee) && flagged(i)).length;
   $('team-warn').hidden = !warnings;
   $('team-warn').textContent = `⚠${warnings}`;
-  $('team-warn').title = `${warnings} issue${warnings === 1 ? '' : 's'} flagged in the table`;
+  $('team-warn').title = `${warnings} issue${warnings === 1 ? '' : 's'} that need action. Press to see them (w).`;
 
   const miniBar = (who) => {
     const mine = issues.filter((i) => i.assignee === who);
@@ -99,7 +99,7 @@ export function renderMatrix(statuses) {
     return withBar(who,
       avatar(who, tag?.role),
       el('button', { title: tag?.note || 'Tag this person', onclick: () => openPerson(id, who) }, twoLines(who)),
-      ...(tag?.role ? [el('span', { className: `role ${tag.role.toLowerCase()}` }, tag.role)] : []),);
+      ...(tag?.group ? [el('span', { className: `role ${(tag.role || 'any').toLowerCase()}` }, tag.group)] : []),);
   };
 
   const why = (who, bad) => {

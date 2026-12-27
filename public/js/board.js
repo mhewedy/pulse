@@ -3,7 +3,7 @@
 import { $, el, dot, shortName, avatar } from './dom.js';
 import { searchable } from './pick.js';
 import { stageOf, phaseOf, flagged, workDaysSince, STUCK_AFTER } from './rules.js';
-import { issues, members, tags, activity, render } from './state.js';
+import { issues, members, tags, activity, hiddenIds, render } from './state.js';
 import { draggable, droppable, openDrop } from './drag.js';
 import { queue } from './pending.js';
 import { openSuggestion } from './suggest.js';
@@ -35,7 +35,7 @@ const held = (issue) => ({ who: issue.assignee, id: issue.assigneeId ?? null, st
 // and the board is usually grouped by person, so only turning that off is written down ("0").
 // The colour of a card's type label; types not named here share one.
 const KINDS = { Bug: 'bug', 'Test Case': 'test', Enhancement: 'idea' };
-const filters = { q: param('q') ?? '', person: param('person') ?? '', type: param('type') ?? '', group: param('group') === '0' ? '0' : '' };
+const filters = { q: param('q') ?? '', person: param('person') ?? '', type: param('type') ?? '', group: param('group') === '0' ? '0' : '', flag: param('flag') === '1' ? '1' : '' };
 const personOf = (issue) => issue.assigneeId || 'none';
 
 function filterBy(values) {
@@ -43,6 +43,24 @@ function filterBy(values) {
   setParams(filters);
   render();
 }
+
+// What the ⚠ count on the Board tab counts: flagged, and not held by someone hidden in this project.
+const needsAction = (issue) => !hiddenIds.has(issue.assigneeId) && flagged(issue);
+
+// The count on the tab shows those cards and nothing else, with no filter or folded row in the way.
+export function showFlagged() {
+  folded.clear();
+  setParams({ closed: '' });
+  document.querySelector('.views button[data-view="board"]').click();
+  document.querySelector('.as button[data-as="cards"]').click();
+  filterBy({ q: '', person: '', type: '', flag: '1' });
+}
+// The tab's own click, which follows, opens the Board.
+$('team-warn').onclick = (event) => {
+  event.stopPropagation();
+  showFlagged();
+};
+$('board-flag').onclick = () => filterBy({ flag: filters.flag ? '' : '1' });
 
 // Options come from the sprint, so they are refilled each time. A choice the sprint no longer has is dropped.
 function fill(name, all, options) {
@@ -125,7 +143,12 @@ export function renderBoard(statuses) {
   $('board-reset').hidden = !Object.values(filters).some(Boolean) && !folded.size;
   const shown = issues.filter((i) => (!filters.person || personOf(i) === filters.person)
     && (!filters.type || i.type === filters.type)
-    && (!words || `${i.key} ${i.summary}`.toLowerCase().includes(words)));
+    && (!words || `${i.key} ${i.summary}`.toLowerCase().includes(words))
+    && (!filters.flag || needsAction(i)));
+  const waiting = issues.filter(needsAction).length;
+  $('board-flag').hidden = !waiting && !filters.flag;
+  $('board-flag').textContent = `⚠ Needs action · ${waiting}`;
+  $('board-flag').ariaPressed = String(Boolean(filters.flag));
   $('board-count').textContent = shown.length === issues.length ? `${issues.length} issues` : `${shown.length} of ${issues.length} issues`;
 
   renderPlanning(shown);
@@ -144,7 +167,7 @@ export function renderBoard(statuses) {
   const column = (status, list, lane) => {
     const at = `${lane?.who ?? ''}|${status}`;
     // Hiding a single card would save no room, so "more" starts at two hidden.
-    const long = Boolean(lane) && list.length > FEW + 1;
+    const long = Boolean(lane) && !filters.flag && list.length > FEW + 1;
     const all = opened.has(at);
     const stack = el('div', { className: 'stack-of' },
       ...(long && !all ? list.slice(0, FEW) : list).map((i) => card(i, since.get(i.key), !lane)),
@@ -172,7 +195,7 @@ export function renderBoard(statuses) {
       .sort((a, b) => b.list.length - a.list.length)
       .flatMap(({ who, list }) => {
         const lane = { who, id: list[0].assigneeId ?? null };
-        const role = tags[lane.id]?.role;
+        const role = tags[lane.id]?.group;
         const person = personOf(list[0]);
         const shut = folded.has(person);
         const name = el('button', { type: 'button', ariaExpanded: String(!shut), onclick: () => fold(person) },
@@ -200,9 +223,10 @@ $('board').onscroll = () => { $('board-heads').scrollLeft = $('board').scrollLef
 
 // One card up close: where to move it and whom to give it to.
 function openCard(issue) {
-  const people = Object.entries(tags).filter(([, tag]) => tag.role).map(([id, tag]) => ({
+  const people = Object.entries(tags).filter(([, tag]) => tag.group).map(([id, tag]) => ({
     id,
     role: tag.role,
+    group: tag.group,
     who: issues.find((i) => i.assigneeId === id)?.assignee ?? members.find((m) => m.id === id)?.name ?? (tag.name || id),
   })).sort((a, b) => a.who.localeCompare(b.who));
   const from = held(issue);
@@ -259,7 +283,7 @@ function openCard(issue) {
   const person = $('card-person');
   person.replaceChildren(
     el('option', { value: '' }, shortName(issue.assignee)),
-    ...people.filter((p) => p.id !== issue.assigneeId).map((p) => el('option', { value: p.id }, `${shortName(p.who)} (${p.role})`)));
+    ...people.filter((p) => p.id !== issue.assigneeId).map((p) => el('option', { value: p.id }, `${shortName(p.who)} (${p.group})`)));
   searchable(person, 'Assignee');
 
   // The dot and the initials follow what is picked.
@@ -333,7 +357,7 @@ $('board-reset').onclick = () => {
   folded.clear();
   opened.clear();
   setParams({ closed: '' });
-  filterBy({ q: '', person: '', type: '', group: '' });
+  filterBy({ q: '', person: '', type: '', group: '', flag: '' });
 };
 
 if (/Mac/.test(navigator.platform)) document.querySelector('.search kbd').textContent = '⌘F';

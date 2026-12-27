@@ -60,7 +60,18 @@ export const setIssues = (value, at = Date.now()) => { loaded = value; readAt = 
 export const setChanges = (value) => { changes = value; show(); };
 export const setSprints = (value) => { sprints = value; };
 export const setMembers = (value) => { members = value; };
-export const setTags = (value) => { tags = value; };
+// As saved, a person's role is the name of their group. What the rules go by is the stages that
+// group works on, so that is what "role" means on the page, and "group" keeps the name.
+let people = {};
+export let groups = []; // the made-up ones
+export let tagsRead = false;
+export const allGroups = () => [{ name: 'DEV', on: 'DEV' }, { name: 'QA', on: 'QA' }, ...groups];
+function sortOut() {
+  const on = new Map(allGroups().map((g) => [g.name, g.on]));
+  tags = Object.fromEntries(Object.entries(people).map(([id, tag]) => [id, { ...tag, group: tag.role, role: on.get(tag.role) ?? '' }]));
+}
+export const setTags = (value) => { people = value; tagsRead = true; sortOut(); };
+export const setGroups = (value) => { groups = value; sortOut(); };
 export const setHiddenIds = (value) => { hiddenIds = value; };
 export const setActivity = (value) => { activity = value; };
 export const setFeatures = (value) => { features = value; };

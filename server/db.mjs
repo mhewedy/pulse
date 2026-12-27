@@ -56,7 +56,17 @@ mkdirSync(LOCAL_DIR, { recursive: true, mode: 0o700 });
 adopt();
 const db = open(FILE);
 
-export const ROLES = new Set(['', 'DEV', 'QA']);
+// The made-up groups, beside DEV and QA: each with the stages its people work on, or '' for any.
+export const madeGroups = () => JSON.parse(readSetting('groups') || '[]');
+export const isGroup = (name) => ['', 'DEV', 'QA'].includes(name) || madeGroups().some((g) => g.name === name);
+
+export function saveGroups(groups) {
+  writeSetting('groups', JSON.stringify(groups));
+  // Whoever was in a group that is gone is in none.
+  for (const [username, person] of Object.entries(allPeople())) {
+    if (!isGroup(person.role)) savePerson(username, { ...person, role: '' });
+  }
+}
 
 export const readSetting = (name) => db.prepare('SELECT value FROM settings WHERE name = ?').get(name)?.value ?? '';
 

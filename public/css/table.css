@@ -26,6 +26,7 @@ td.name button { width: auto; min-width: 0; padding: 0; border: 0; border-radius
 td.name button:hover { text-decoration-color: currentColor; }
 .role { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--tint); color: var(--accent); font-size: 11px; font-weight: 600; }
 .role.qa { background: var(--qa-tint); color: var(--qa); }
+.role.any { background: var(--tint); color: var(--ink-2); }
 .member { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .mini { display: flex; flex: none; gap: 2px; width: 110px; height: 6px; margin-right: 24px; border-radius: 3px; overflow: hidden; background: var(--line); }
 .mini i { background: var(--tone); }
