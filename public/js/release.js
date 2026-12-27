@@ -1,6 +1,6 @@
 // The Release tab: for each fix version, whether it will make its date; versions are made and edited here,
 // and issues moved between them.
-import { $, el, shortName } from './dom.js';
+import { $, el, shortName, notice } from './dom.js';
 import { WEEKEND, STUCK_AFTER, ORDER, phaseOf, stageOf, workDaysSince } from './rules.js';
 import { activity, issues, sprints, render, withChanges } from './state.js';
 import { sprintPace, PACE_DAYS } from './trend.js';
@@ -25,6 +25,73 @@ const toggled = new Map();
 let showLoose = false;
 let showReleased = false;
 let showOthers = false;
+let showHidden = false;
+let hidden = { project: '', ids: [], prefixes: [], read: false }; // releases not wanted on this tab
+
+async function readHidden() {
+  const project = $('project').value;
+  if ($('view-release').hidden || !project || hidden.project === project) return;
+  hidden = { project, ids: [], prefixes: [], read: false };
+  const asked = hidden;
+  try {
+    Object.assign(asked, (await get(`/api/project/${project}/hidden-releases`)).data, { read: true });
+  } catch {
+    // Asked again at the next render, rather than saved over with an empty list.
+    hidden = { project: '', ids: [], prefixes: [], read: false };
+    return;
+  }
+  render();
+}
+
+// "iOS-" of "iOS-3.15.0": what a release's name has before its version number, where it has anything.
+const prefixOf = (name) => name.match(/^(\D*?[-_ .]+)v?\d/)?.[1] ?? '';
+const ruleFor = (release) => hidden.prefixes.find((p) => release.name.startsWith(p));
+const isHidden = (release) => !release.unnamed && (hidden.ids.includes(release.id) || Boolean(ruleFor(release)));
+
+async function keepHidden(ids, prefixes) {
+  const { project } = hidden;
+  const before = { ids: hidden.ids, prefixes: hidden.prefixes };
+  Object.assign(hidden, { ids, prefixes });
+  render();
+  try {
+    await put(`/api/project/${project}/hidden-releases`, { ids, prefixes });
+  } catch (e) {
+    Object.assign(hidden, before);
+    render();
+    notice(`Not saved. ${e.message}`);
+  }
+}
+
+// Hide, or bring back. A release that shares the start of its name with others asks which is meant.
+function hideButtons(release) {
+  if (release.unnamed || !hidden.read) return [];
+  const button = (text, onclick, more = {}) => el('button', { type: 'button', className: 'link', onclick, ...more }, text);
+  const rule = ruleFor(release);
+  if (isHidden(release)) {
+    return [button(rule ? `Unhide all “${rule}”` : 'Unhide', () => keepHidden(
+      hidden.ids.filter((id) => id !== release.id), hidden.prefixes.filter((p) => !release.name.startsWith(p))))];
+  }
+  const prefix = prefixOf(release.name);
+  const only = () => keepHidden([...hidden.ids, release.id], hidden.prefixes);
+  const asking = `${release.id}:hide`;
+  const choose = (on) => {
+    toggled.set(asking, on);
+    render();
+    document.querySelector(`[data-hide="${release.id}"]`)?.focus();
+  };
+  if (!prefix || !toggled.get(asking)) {
+    return [button('Hide', prefix ? () => choose(true) : only, prefix ? { ariaExpanded: 'false' } : {})].map((b) => {
+      b.dataset.hide = release.id;
+      return b;
+    });
+  }
+  const one = button('Only this one', () => { toggled.delete(asking); only(); });
+  one.dataset.hide = release.id;
+  return [el('span', { className: 'hide-how', onkeydown: (event) => { if (event.key === 'Escape') choose(false); } },
+    el('span', { className: 'muted' }, 'Hide:'), one,
+    button(`All “${prefix}” releases`, () => { toggled.delete(asking); keepHidden(hidden.ids, [...hidden.prefixes, prefix]); }),
+    button('Cancel', () => choose(false)))];
+}
 // The ticked issues, each with the version of the card it was ticked on, or null.
 const picked = new Map();
 let target = ''; // the version chosen in the bar at the bottom: an id, or 'none'
@@ -369,7 +436,8 @@ function card(release, pace, since) {
           el('span', { className: 'muted when' }, when),
           ...about(release).flatMap((text) => [el('span', { className: 'muted', ariaHidden: 'true' }, '·'), text]),
           ...(release.unnamed || release.released ? [] : [el('span', { className: 'muted', ariaHidden: 'true' }, '·'),
-            el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]))),
+            el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]),
+          ...hideButtons(release).flatMap((part) => [el('span', { className: 'muted', ariaHidden: 'true' }, '·'), part]))),
       el('div', { className: 'release-verdict' },
         ...(release.unnamed || release.released ? [] : [el('button', { type: 'button', className: 'plain', onclick: () => addTasks(release) }, '+ Add tasks')]),
         // Its page in Jira, which lists everything in it.
@@ -655,6 +723,7 @@ export function renderRelease() {
   const among = shipped();
   readVersions();
   readApart();
+  readHidden();
   const others = outside();
   // What is no longer on the page is no longer ticked.
   const here = new Set([...among, ...others].map((i) => i.key));
@@ -663,8 +732,10 @@ export function renderRelease() {
   const pace = activity ? sprintPace(new Set(among.map((i) => i.key))) : undefined;
   const since = new Map((activity ?? []).map((a) => [a.key, a.since]));
   const { list, loose } = releases(among, others);
-  const released = list.filter((v) => v.released);
-  const elsewhere = list.filter((v) => v.other);
+  const unwanted = hidden.project === $('project').value ? list.filter(isHidden) : [];
+  const shown = list.filter((v) => !unwanted.includes(v));
+  const released = shown.filter((v) => v.released);
+  const elsewhere = shown.filter((v) => v.other);
   body.replaceChildren(
     el('div', { className: 'release-head' },
       el('button', { type: 'button', className: 'plain primary', onclick: () => openForm() }, '+ New release'),
@@ -673,13 +744,20 @@ export function renderRelease() {
       infoButton('release'))),
     ...(apart.error ? [el('p', { className: 'muted' }, `Issues outside the sprint could not be read, so releases may be short. ${apart.error}`)] : []),
     ...(known.error ? [el('p', { className: 'muted' }, `The list of versions could not be read. ${known.error}`)] : []),
-    ...list.filter((v) => !v.released && !v.other).map((release) => card(release, pace, since)),
+    ...shown.filter((v) => !v.released && !v.other).map((release) => card(release, pace, since)),
     ...(elsewhere.length ? [el('button', { type: 'button', className: 'link show-released', ariaExpanded: String(showOthers), onclick: () => { showOthers = !showOthers; render(); } },
       `${showOthers ? '▾ Hide' : '▸ Show'} ${elsewhere.length} other open ${elsewhere.length === 1 ? 'release' : 'releases'}`)] : []),
     ...(showOthers ? elsewhere.map((release) => card(release, pace, since)) : []),
     ...(released.length ? [el('button', { type: 'button', className: 'link show-released', ariaExpanded: String(showReleased), onclick: () => { showReleased = !showReleased; render(); } },
       `${showReleased ? '▾ Hide' : '▸ Show'} ${released.length} released`)] : []),
     ...(showReleased ? released.map((release) => card(release, pace, since)) : []),
+    ...(unwanted.length ? [el('button', { type: 'button', className: 'link show-released', ariaExpanded: String(showHidden), onclick: () => { showHidden = !showHidden; render(); } },
+      `${showHidden ? '▾ Hide' : '▸ Show'} ${unwanted.length} hidden`)] : []),
+    ...(showHidden ? unwanted.map((release) => {
+      const box = card(release, pace, since);
+      box.classList.add('unwanted');
+      return box;
+    }) : []),
     ...(loose.length ? [el('section', { className: 'card release' },
       el('div', { className: 'loose' },
         el('span', { className: 'verdict risk' }, `⚠ ${loose.length === 1 ? '1 issue is' : `${loose.length} issues are`} in Deployment or later with no fix version`),

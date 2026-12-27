@@ -131,6 +131,9 @@ textarea.change-input { height: auto; resize: vertical; }
 .release-line .about { overflow: hidden; text-overflow: ellipsis; flex: 0 100 auto; min-width: 6ch; padding: 1px 9px; border-radius: 6px; font-weight: 500; color: var(--ink); background: var(--tint); }
 .release-line button { flex: none; }
 
+.release.unwanted { border: 1px dashed var(--line); box-shadow: none; }
+.hide-how { display: inline-flex; flex: none; gap: 8px; align-items: baseline; }
+
 /* The picker of what to add to a release. */
 #add-tasks { width: min(640px, calc(100vw - 32px)); }
 #add-filter { width: 100%; box-sizing: border-box; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--ink); background: var(--surface); }
