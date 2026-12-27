@@ -21,6 +21,8 @@
 #board-filter select { display: block; width: 100%; max-width: none; margin: 4px 0 0; }
 #board-filter label.tick { margin: 0; color: var(--ink); }
 #board-count { margin-left: auto; }
+/* While someone has no group, the button that places them stands out. */
+#team-button.due { font-weight: 700; color: #3b2600; background: #f7b733; border-color: #d99514; }
 #board-flag { padding: 5px 11px; border: 1px solid color-mix(in srgb, var(--alert) 35%, var(--surface)); border-radius: 999px; font: inherit; font-weight: 600; color: var(--alert); background: var(--surface); cursor: pointer; }
 #board-flag[aria-pressed="true"] { color: var(--surface); background: var(--alert); border-color: var(--alert); }
 #board-flag[hidden] { display: none; }

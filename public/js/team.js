@@ -2,11 +2,14 @@
 // work on, and that decides who gets a ⚠. DEV and QA are always there; others are made up here.
 import { $, el, avatar, shortName } from './dom.js';
 import { put } from './api.js';
-import { issues, tags, tagsRead, hiddenIds, groups, allGroups, setTags, setGroups, render } from './state.js';
+import { issues, tags, tagsRead, hiddenIds, groups, setTags, setGroups, render } from './state.js';
+import { ORDER, FORBIDDEN } from './rules.js';
 
 const WORKS = [['DEV', 'Dev stages'], ['QA', 'QA stages'], ['', 'Any stage']];
 let made = []; // the made-up groups as the box has them, not yet saved
 let picked = new Map(); // username to group, for those changed in the box
+let first = ''; // the project whose Board is waiting for its team
+let drawn = ''; // the people listed there
 
 // Those holding something in this sprint, without the people hidden in this project.
 const inSprint = () => [...new Map(issues.filter((i) => i.assigneeId && !hiddenIds.has(i.assigneeId))
@@ -16,23 +19,28 @@ const kind = (on) => (on || 'any').toLowerCase();
 const groupOf = (id) => (picked.has(id) ? picked.get(id) : tags[id]?.group ?? '');
 const listed = () => [{ name: 'DEV', on: 'DEV' }, { name: 'QA', on: 'QA' }, ...made];
 
+// The statuses a group's people may hold without a ⚠.
+const statusesOf = (on) => (on ? ORDER.filter((s) => !FORBIDDEN[on].includes(s)).join(', ') : 'Any status, never flagged');
+
 const choose = (name, value, onchange) => el('select', { ariaLabel: name, onchange },
   ...WORKS.map(([on, label]) => el('option', { value: on, selected: on === value }, label)));
 
 function drawGroups() {
-  $('team-groups').replaceChildren(...listed().map((group, at) => el('div', { className: 'team-line' },
-    el('span', { className: `role ${kind(group.on)}` }, group.name),
-    ...(at < 2 ? [el('span', { className: 'team-end muted' }, WORKS.find(([on]) => on === group.on)[1])] : [
-      choose(`What ${group.name} works on`, group.on, (event) => { group.on = event.target.value; drawGroups(); drawPeople(); }),
-      el('button', {
-        type: 'button', className: 'link', ariaLabel: `Remove the group ${group.name}`,
-        onclick: () => {
-          made = made.filter((g) => g !== group);
-          for (const i of inSprint()) if (groupOf(i.assigneeId) === group.name) picked.set(i.assigneeId, '');
-          drawGroups();
-          drawPeople();
-        },
-      }, 'Remove')]))));
+  $('team-groups').replaceChildren(...listed().map((group, at) => el('div', { className: 'team-group' },
+    el('div', { className: 'team-line' },
+      el('span', { className: `role ${kind(group.on)}` }, group.name),
+      ...(at < 2 ? [el('span', { className: 'team-end muted' }, WORKS.find(([on]) => on === group.on)[1])] : [
+        choose(`What ${group.name} works on`, group.on, (event) => { group.on = event.target.value; drawGroups(); drawPeople(); }),
+        el('button', {
+          type: 'button', className: 'link', ariaLabel: `Remove the group ${group.name}`,
+          onclick: () => {
+            made = made.filter((g) => g !== group);
+            for (const i of inSprint()) if (groupOf(i.assigneeId) === group.name) picked.set(i.assigneeId, '');
+            drawGroups();
+            drawPeople();
+          },
+        }, 'Remove')])),
+    el('small', { className: 'muted' }, statusesOf(group.on)))));
 }
 
 function drawPeople() {
@@ -54,17 +62,54 @@ function drawPeople() {
   }));
 }
 
-export function openTeam(first = false) {
+// The groups and people as saved, with nothing picked yet.
+function fill(about) {
   made = groups.map((g) => ({ ...g }));
   picked = new Map();
-  $('team-about').textContent = `${$('project').selectedOptions[0]?.textContent ?? ''} · groups tell Pulse who should hold a task`;
+  $('team-about').textContent = about;
   $('team-new').hidden = true;
   $('team-error').textContent = '';
-  $('team-later').textContent = first ? 'Later' : 'Cancel';
   drawGroups();
   drawPeople();
+}
+
+const gated = () => $('team-first').contains($('team-body'));
+const people = () => inSprint().map((i) => i.assigneeId).sort().join();
+const seenAt = (project) => `dashboard.team-seen.${project}`;
+const markSeen = (project) => { try { localStorage.setItem(seenAt(project), '1'); } catch {} };
+
+export function openTeam() {
+  $('team-title').textContent = 'Your team';
+  $('team-later').textContent = 'Cancel';
+  $('team-save').textContent = 'Save';
+  fill(`${$('project').selectedOptions[0]?.textContent ?? ''} · groups tell Pulse who should hold a task`);
   $('team').showModal();
   $('team-people').querySelector('select')?.focus();
+}
+
+// The first visit to a project's Board asks about the team in the Board's place.
+function gate(project) {
+  first = project;
+  drawn = people();
+  $('team-first').append($('team-body'));
+  $('view-board').classList.add('first-team');
+  $('team-title').textContent = 'One thing before your board';
+  $('team-later').textContent = 'Skip for now';
+  $('team-save').textContent = 'Save and show the board';
+  fill('Who does what? Pulse uses this to spot tasks held by the wrong person.');
+  $('team-people').querySelector('select')?.focus();
+}
+
+function ungate() {
+  $('team').append($('team-body'));
+  $('view-board').classList.remove('first-team');
+}
+
+// Saved or skipped: the box closes, or the Board takes its place.
+function done() {
+  if (!gated()) return $('team').close();
+  markSeen(first);
+  ungate();
 }
 
 function addGroup() {
@@ -97,7 +142,16 @@ $('team-name').onkeydown = (event) => {
   event.stopPropagation();
   addGroup();
 };
-$('team-later').onclick = () => $('team').close();
+$('team-later').onclick = () => {
+  done();
+  render();
+};
+// In a box, Enter presses Save by itself; in the Board's place it is asked to here.
+$('team-form').onkeydown = (event) => {
+  if (event.key !== 'Enter' || event.repeat || !gated() || !event.target.matches('select')) return;
+  event.preventDefault();
+  $('team-form').requestSubmit();
+};
 $('team-form').onsubmit = async (event) => {
   event.preventDefault();
   try {
@@ -114,25 +168,33 @@ $('team-form').onsubmit = async (event) => {
       });
       setTags(data);
     }
-    $('team').close();
+    done();
   } catch (e) {
     $('team-error').textContent = `Not saved. ${e.message}`;
   }
   render();
 };
 
-// The button says how many are still to be placed. The first visit to a project asks about them.
+// The button says how many are still to be placed, and stands out while there are any.
 export function renderTeam() {
   const project = $('project').value;
   const waiting = tagsRead ? loose().length : 0;
-  $('team-button').textContent = waiting ? `Team · ${waiting} to set` : 'Team';
-  if (!tagsRead || !project || !issues.length || !issues[0].key.startsWith(`${project}-`)) return;
-  const seen = `dashboard.team-seen.${project}`;
-  try {
-    if (localStorage.getItem(seen) || document.querySelector('dialog[open]')) return;
-    localStorage.setItem(seen, '1');
-  } catch {
-    return; // With nothing remembered it would open at every visit.
+  $('team-button').textContent = waiting ? `👥 Set up team · ${waiting} left` : '👥 Team';
+  $('team-button').classList.toggle('due', waiting > 0);
+  const ready = tagsRead && project && issues.length > 0 && issues[0].key.startsWith(`${project}-`);
+  // The tour shows the Board itself.
+  const touring = Boolean(document.querySelector('#tour[open]'));
+  if (gated()) {
+    if (!ready || project !== first || touring) return ungate();
+    if (drawn !== people()) { drawn = people(); drawPeople(); }
+    return;
   }
-  if (waiting) openTeam(true);
+  if (!ready || touring || $('view-board').hidden) return;
+  try {
+    if (localStorage.getItem(seenAt(project))) return;
+  } catch {
+    return; // With nothing remembered it would ask at every visit.
+  }
+  if (!waiting) return markSeen(project);
+  gate(project);
 }

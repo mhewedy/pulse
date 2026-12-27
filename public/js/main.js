@@ -72,6 +72,7 @@ function showView(name) {
   // The Project tab is about all sprints, so there is none to pick.
   $('sprint-pick').hidden = name === 'project';
   $('sprint-dates').hidden = name === 'project';
+  renderTeam();
 }
 
 // The Board shows the sprint's issues as cards, or as a table counting them per person.

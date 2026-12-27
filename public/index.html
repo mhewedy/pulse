@@ -103,6 +103,7 @@
     </div>
    </div>
    <div id="view-board" hidden>
+    <div class="card" id="team-first"></div>
     <div class="board-top">
       <button type="button" class="plain primary" id="new-sprint">+ New sprint</button>
       <div class="as" role="group" aria-label="Show as">
@@ -345,11 +346,13 @@
 </dialog>
 
 <dialog id="team" aria-labelledby="team-title">
+  <div id="team-body">
   <h2 id="team-title">Your team</h2>
   <p class="muted" id="team-about"></p>
   <form id="team-form">
     <h3>Groups</h3>
     <div id="team-groups"></div>
+    <p class="muted team-note">Holding any other status shows a ⚠. Test cases are never flagged.</p>
     <button type="button" class="link" id="team-add">+ Add group</button>
     <div id="team-new" class="team-line" hidden>
       <input id="team-name" maxlength="20" placeholder="Group name" aria-label="Group name" autocomplete="off">
@@ -361,9 +364,10 @@
     <div class="actions">
       <span id="team-error" role="alert"></span>
       <button type="button" class="plain" id="team-later">Later</button>
-      <button type="submit" class="plain primary">Save</button>
+      <button type="submit" class="plain primary" id="team-save">Save</button>
     </div>
   </form>
+  </div>
 </dialog>
 
 <dialog id="person" aria-labelledby="person-name">

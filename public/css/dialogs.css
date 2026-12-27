@@ -12,7 +12,7 @@ dialog input:disabled { cursor: default; }
 /* The team: one short line for each group and each person. */
 #team { width: min(460px, 94vw); }
 #team-about { margin: -8px 0 0; font-size: 13px; }
-#team h3 { margin: 18px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+#team-body h3 { margin: 18px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-2); }
 .team-line { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .team-line[hidden] { display: none; }
 .team-line bdi { flex: 1; min-width: 0; }
@@ -24,6 +24,20 @@ dialog input:disabled { cursor: default; }
 #team-name { flex: 1; }
 .team-line select.need { border: 2px solid var(--accent); }
 #team-add { margin-top: 8px; }
+.team-group { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.team-group .team-line { padding: 0; border: 0; }
+.team-group small { display: block; margin-top: 3px; font-size: 12px; }
+.team-note { margin: 8px 0 0; font-size: 12px; }
+/* Before a project's first Board, the same form stands in its place. */
+#team-first { display: none; box-sizing: border-box; max-width: 480px; margin: 0 auto; font-size: 14px; }
+#view-board.first-team > #team-first { display: block; }
+#view-board.first-team > :not(#team-first) { display: none; }
+#team-first h2 { margin: 0 0 14px; font-size: 20px; letter-spacing: 0; text-transform: none; color: var(--ink); }
+#team-first .actions { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 8px; margin-top: 18px; }
+#team-first .actions button { padding: 9px; font: inherit; cursor: pointer; }
+#team-first .primary { font-weight: 600; color: var(--surface); background: var(--accent); border-color: var(--accent); }
+#team-first #team-later { border: 0; background: none; color: var(--accent); }
+#team-first button.link { font: inherit; }
 dialog::backdrop { background: rgba(16, 22, 34, .4); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 16px; }
 dt { color: var(--ink-2); }

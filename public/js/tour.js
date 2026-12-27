@@ -22,13 +22,14 @@ export const CHAPTERS = [
     { go: view('overview'), at: '#charts', title: 'Trend and forecast', text: 'Trend, burndown, cycle time and the likely finish date, from Jira’s change history.' },
   ] },
   { name: 'Board', icon: 'board', steps: [
+    { go: board(), at: '#team-button', title: 'Your team', text: 'Put each person in a group, so Pulse knows who should hold a task. Make your own groups beside DEV and QA.' },
     { go: board(), at: '.board-bar', title: 'Search and filter', text: 'Ctrl+F searches. Filter by person or type, and group the cards by person.' },
     { go: board(), at: '#board .task', title: 'Drag to move or reassign', text: 'Drag a card to another column, or to another person’s row. A box shows the change before anything is saved.' },
     { go: board(), at: '#board .task input[type="checkbox"], #board .task', title: 'Several at once', text: 'Tick cards, then press Review move to change them together.' },
     { go: board(), at: '#board .warn', title: 'Wrong holder', text: '⚠ means nobody holds the issue, or the wrong role does. Press it for a one-click fix.' },
     { go: board(), at: '.board-top', title: 'Planning', text: 'Send ticked cards to another sprint or the backlog, and create the next sprint with + New sprint.' },
     { go: board(), at: '#board .column', title: 'New issue', text: 'Double-click an empty spot in a column, or press n.' },
-    { go: board('counts'), at: '#as-counts', title: 'Counts', text: 'Who holds what. Click a number to list its issues, drag it to move them, or click a name to set that person’s role.' },
+    { go: board('counts'), at: '#as-counts', title: 'Counts', text: 'Who holds what. Click a number to list its issues, drag it to move them, or click a name to set that person’s group.' },
     { go: board(), at: '#board', title: 'Keyboard', text: 'j k h l move between cards, Enter opens one, a and s go to its assignee or status, c copies its number and o opens it in Jira.' },
   ] },
   { name: 'Release and Project', icon: 'release', steps: [
