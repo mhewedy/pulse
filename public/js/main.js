@@ -189,37 +189,52 @@ function showDates() {
   $('sprint-dates').title = dated ? `${day(startDate, 'numeric')} – ${day(endDate, 'numeric')}` : '';
 }
 
-// With fresh, the server reads from Jira again instead of answering from its cache.
+// Shows what the server has, and then what it goes on to read if that was an old copy. "use" says
+// whether the answer is still wanted.
+async function twice(url, asked, use) {
+  const answer = await get(url + asked);
+  if (use(answer) && answer.refreshing) use(await get(url));
+}
+
+// With fresh, the server reads from Jira again instead of answering from its cache. With nothing on
+// the page yet, the copy saved from last time is shown first.
 async function load(fresh = false) {
   const project = $('project').value;
   const id = $('sprint').value;
   if (!project) return;
   if (!id) return loadSprints();
   const request = ++latest;
-  const query = fresh ? '?fresh' : '';
-  try {
-    const { data, fetchedAt, error } = await get(`/api/project/${project}/sprint/${id}${query}`);
-    if (request !== latest) return; // the user switched while this was loading
-    setIssues(data, fetchedAt);
-    $('content').hidden = false;
-    $('updated').textContent = `Updated ${new Date(fetchedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
-    $('updated').title = 'Refreshes every minute';
-    $('refresh').hidden = false;
-    notice(error && olderData(error, fetchedAt), retry);
+  const query = fresh ? '?fresh' : !issues.length ? '?saved' : '';
+  const url = `/api/project/${project}/sprint/${id}`;
+  // Change history comes separately, so it never holds up the rest of the page. The bar keeps
+  // going until the first answer, since the cards built from it are not there yet.
+  let history;
+  const readHistory = () => twice(`${url}/activity`, query, (answer) => {
+    if (request !== latest) return false;
+    setActivity(answer.data);
+    loading('full');
     render();
-    // Change history comes separately, so it never holds up the rest of the page. The bar keeps
-    // going until the first answer, since the cards built from it are not there yet.
-    loading(activity ? 'full' : 'history');
-    return get(`/api/project/${project}/sprint/${id}/activity${query}`).then((answer) => {
-      if (request !== latest) return;
-      setActivity(answer.data);
-      loading('full');
+    return true;
+  }).catch((e) => {
+    if (request !== latest) return;
+    loading();
+    notice(`Change history unavailable. ${e.message}`, retry);
+  });
+  try {
+    await twice(url, query, ({ data, fetchedAt, error, refreshing }) => {
+      if (request !== latest) return false; // the user switched while this was loading
+      setIssues(data, fetchedAt);
+      $('content').hidden = false;
+      $('updated').textContent = refreshing ? `Saved ${readWhen(fetchedAt)} · updating…` : `Updated ${clock(fetchedAt)}`;
+      $('updated').title = 'Refreshes every minute';
+      $('refresh').hidden = false;
+      notice(error && olderData(error, fetchedAt), retry);
       render();
-    }).catch((e) => {
-      if (request !== latest) return;
-      loading();
-      notice(`Change history unavailable. ${e.message}`, retry);
+      loading(activity ? 'full' : 'history');
+      history ??= readHistory();
+      return true;
     });
+    await history;
   } catch (e) {
     if (request !== latest) return;
     loading();
@@ -230,12 +245,18 @@ async function load(fresh = false) {
 // The same as pressing Refresh, which by then may be hidden.
 const retry = () => $('refresh').onclick();
 
+const clock = (at) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
 // The day is named only when the data is not from today.
+function readWhen(at) {
+  const read = new Date(at);
+  const day = read.toDateString() === new Date().toDateString() ? '' : `${read.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, `;
+  return day + clock(at);
+}
+
 function olderData(error, fetchedAt) {
   if (!error.startsWith("Can't reach Jira")) return `Showing older data. ${error}`;
-  const read = new Date(fetchedAt);
-  const day = read.toDateString() === new Date().toDateString() ? '' : `${read.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, `;
-  return `${error} Showing data from ${day}${read.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`;
+  return `${error} Showing data from ${readWhen(fetchedAt)}.`;
 }
 
 async function loadSprints() {
@@ -268,7 +289,9 @@ async function loadSprints() {
   renderProject();
   const request = latest;
   try {
-    const { data } = await get(`/api/project/${project}/sprints`);
+    const url = `/api/project/${project}/sprints`;
+    let { data, refreshing } = await get(`${url}?saved`);
+    if (!data.length && refreshing) ({ data, refreshing } = await get(url));
     if (request !== latest) return;
     if (!data.length) {
       $('updated').textContent = 'This project has no sprints.';
@@ -286,6 +309,15 @@ async function loadSprints() {
     renderProject();
     setParams({ project, sprint: $('sprint').value });
     showDates();
+    // The saved list may be missing a sprint made since. The one on show stays chosen.
+    if (refreshing) get(url).then(({ data: newer }) => {
+      const now = newer.find((s) => String(s.id) === $('sprint').value);
+      if (project !== $('project').value || !now) return;
+      $('sprint').replaceChildren(...sprintOptions(newer, now));
+      setSprints(newer);
+      showDates();
+      renderProject();
+    }).catch(() => {});
     await load();
   } catch (e) {
     if (request !== latest) return;

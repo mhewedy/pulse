@@ -16,6 +16,8 @@ export async function handle(req, res) {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   // Set by the Refresh button, to read from Jira rather than from the cache.
   const fresh = searchParams.has('fresh');
+  // With saved, an old copy is answered at once while a new one is read.
+  const saved = searchParams.has('saved');
   try {
     if (pathname === '/api/settings') {
       if (req.method === 'PUT') return await putSettings(req, res);
@@ -107,14 +109,14 @@ export async function handle(req, res) {
     const activity = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/sprint\/(\d{1,10})\/activity$/);
     if (activity) {
       const [, project, sprint] = activity;
-      return json(res, 200, await cached(`${project} sprint ${sprint} activity`, 300_000, () => loadActivity(project, sprint), { fresh }));
+      return json(res, 200, await cached(`${project} sprint ${sprint} activity`, 300_000, () => loadActivity(project, sprint), { fresh, behind: saved }));
     }
     const match = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/(?:sprints|sprint\/(\d{1,10}))$/);
     if (match) {
       const [, project, sprint] = match;
       return json(res, 200, sprint
-        ? await cached(`${project} sprint ${sprint}`, 60_000, () => loadIssues(project, sprint), { fresh })
-        : await cached(`${project} sprints`, 600_000, () => loadSprints(project)));
+        ? await cached(`${project} sprint ${sprint}`, 60_000, () => loadIssues(project, sprint), { fresh, behind: saved })
+        : await cached(`${project} sprints`, 600_000, () => loadSprints(project), { behind: saved }));
     }
     await serveFile(res, pathname);
   } catch (e) {
