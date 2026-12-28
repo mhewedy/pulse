@@ -353,6 +353,32 @@ export async function loadChangeMoves(key, status) {
   return moves;
 }
 
+// The buttons Jira's plugins put on an issue's page, which are not status moves. A ScriptRunner one
+// calls an address of its own, so it can be pressed from here; an Automation rule is pressed in Jira.
+export async function loadButtons(key) {
+  const { url } = connection();
+  const base = new URL(url).pathname.replace(/\/$/, '');
+  const { operations } = await jira(`/rest/api/2/issue/${key}?fields=status&expand=operations`, -6, 120_000);
+  const found = new Map();
+  const walk = ({ links = [], groups = [] } = {}) => {
+    for (const { id, label, href } of links) {
+      if (!id || !label || !href) continue;
+      // Only an address on this Jira is ever called.
+      const to = new URL(href, url);
+      if (to.origin !== new URL(url).origin || !to.pathname.startsWith(`${base}/rest/`)) continue;
+      const path = to.pathname.slice(base.length);
+      const run = path.startsWith('/rest/scriptrunner/latest/custom/');
+      if (run || path.startsWith('/rest/cb-automation/')) found.set(id, { id, label, run, path: path + to.search });
+    }
+    for (const group of groups) walk(group);
+  };
+  for (const group of operations?.linkGroups ?? []) walk(group);
+  return [...found.values()];
+}
+
+// Kept for a minute, and not saved, as are the moves.
+export const changeButtons = async (key) => (await cached(`moves buttons ${key}`, 60_000, () => loadButtons(key))).data;
+
 // The status moves Jira offers. A move with a required field has to be made in Jira itself, except
 // when the only one is Resolution: then its choices come along, to be picked here.
 export const movesFrom = (transitions) => transitions.map(({ id, name, to, fields = {} }) => {

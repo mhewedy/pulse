@@ -21,6 +21,9 @@ export const onCreated = (fn) => { created = fn; };
 export const onReopen = (fn) => { reopen = fn; };
 const made = new Set();
 
+// Why Jira refused the last move of this issue that is still waiting to be tried again or removed.
+export const refusal = (key) => items.filter((i) => i.key === key && i.state === 'failed' && i.move).at(-1)?.error;
+
 export const busy = () => items.some((i) => i.state === 'waiting' || i.state === 'saving');
 
 function take(answer) {

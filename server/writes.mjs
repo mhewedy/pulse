@@ -1,7 +1,7 @@
 // Requests that change something: a new issue, an assignee, status or sprint in Jira, or the local database.
 import { jira, write, whoIs, cached, forgetIssues, forgetAll, forgetOne } from './jira.mjs';
 import { connection, saveConnection } from './settings.mjs';
-import { movesFrom, sprintBoard, loadChangeForm } from './loaders.mjs';
+import { movesFrom, sprintBoard, loadChangeForm, changeButtons } from './loaders.mjs';
 import { askFor, askNew, jiraValue, wanted } from './fields.mjs';
 import { isGroup, madeGroups, saveGroups, allPeople, savePerson, hiddenIn, setHidden, writeSetting } from './db.mjs';
 import { json, readJson, mayWrite } from './http.mjs';
@@ -203,6 +203,24 @@ export async function createSprint(req, res, project) {
   console.log(`Created sprint ${name}`);
   forgetOne(`${project} sprints`);
   json(res, 200, { sprint: { id, name, state, startDate, endDate } });
+}
+
+// Presses a plugin's button on a Change. Only the id comes from the page: what is called is the
+// address Jira itself gives for that button.
+export async function pressButton(req, res, key) {
+  if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
+  const body = await readJson(req).catch(() => null);
+  const button = (await changeButtons(key)).find((b) => b.run && b.id === body?.id);
+  if (!button) return json(res, 400, { error: 'Jira no longer offers that button.' });
+  const reply = await write('GET', button.path);
+  if (!reply.ok) return refused(res, reply);
+  // Some answer with a few words to show; whatever else comes back is left out.
+  const said = await reply.json().catch(() => null);
+  const message = [said?.title, said?.body ?? said?.message].filter((t) => typeof t === 'string')
+    .join(': ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  console.log(`Pressed "${button.label}" on ${key}`);
+  forgetIssues();
+  json(res, 200, { message });
 }
 
 // What was altered in a release's Change; anything not sent is left as Jira has it.

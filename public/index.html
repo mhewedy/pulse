@@ -289,13 +289,25 @@
 <dialog id="change-move" aria-labelledby="move-title">
   <h2 id="move-title"></h2>
   <p class="muted" id="move-about" dir="auto"></p>
+  <div id="move-refused" hidden></div>
   <label class="change-row" id="move-pick-row"><span>Move</span><select class="change-input" id="move-pick"></select></label>
   <p id="move-warn" hidden>This move may start a real deployment.</p>
   <div id="move-rows"></div>
   <p class="muted" id="move-status" role="status"></p>
+  <div id="move-buttons"></div>
   <div class="actions">
     <button type="button" class="plain" id="move-cancel">Cancel</button>
     <button type="button" class="plain primary" id="move-save"></button>
+  </div>
+</dialog>
+
+<dialog id="change-run" aria-labelledby="run-title">
+  <h2 id="run-title"></h2>
+  <p class="muted" id="run-about"></p>
+  <p class="muted" id="run-status" role="status"></p>
+  <div class="actions">
+    <button type="button" class="plain" id="run-cancel">Cancel</button>
+    <button type="button" class="plain primary" id="run-go">Run</button>
   </div>
 </dialog>
 

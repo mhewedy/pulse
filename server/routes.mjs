@@ -1,10 +1,10 @@
 // Which request does what.
 import { HOSTS } from './config.mjs';
 import { cached } from './jira.mjs';
-import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadChangeMoves, rememberedChangeMoves, loadActivity, loadStats, loadVersions, loadReleaseIssues, loadReleaseChanges, loadChange, rememberedMoves, reading } from './loaders.mjs';
+import { loadProjects, loadMembers, loadSprints, loadIssues, loadUser, loadHistory, loadMoves, loadChangeMoves, rememberedChangeMoves, changeButtons, loadActivity, loadStats, loadVersions, loadReleaseIssues, loadReleaseChanges, loadChange, rememberedMoves, reading } from './loaders.mjs';
 import { allPeople, hiddenIn, madeGroups, readSetting } from './db.mjs';
 import { json } from './http.mjs';
-import { changeForm, createSprint, saveChange, putFeatures, putGroups, putHidden, putHiddenReleases, putPerson, putSettings, saveVersion } from './writes.mjs';
+import { changeForm, createSprint, pressButton, saveChange, putFeatures, putGroups, putHidden, putHiddenReleases, putPerson, putSettings, saveVersion } from './writes.mjs';
 import { handlePending } from './queue.mjs';
 import { connectionStatus } from './settings.mjs';
 import { serveFile, version, RELEASE } from './files.mjs';
@@ -46,6 +46,9 @@ export async function handle(req, res) {
     }
     const versions = pathname.match(/^\/api\/project\/([A-Za-z][A-Za-z0-9_]{0,30})\/versions(?:\/(\d{1,15}))?$/);
     if (versions && req.method === (versions[2] ? 'PUT' : 'POST')) return await saveVersion(req, res, versions[1], versions[2]);
+    const buttons = pathname.match(/^\/api\/change-buttons\/([A-Z][A-Z0-9_]*-\d+)$/);
+    if (buttons && req.method === 'POST') return await pressButton(req, res, buttons[1]);
+    if (buttons && req.method === 'GET') return json(res, 200, { data: (await changeButtons(buttons[1])).map(({ id, label, run }) => ({ id, label, run })) });
     if (req.method !== 'GET') return json(res, 405, { error: 'Method not allowed' });
     if (versions && !versions[2]) {
       return json(res, 200, await cached(`${versions[1]} versions`, 300_000, () => loadVersions(versions[1]), { fresh }));

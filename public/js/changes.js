@@ -2,8 +2,8 @@
 // link: the tasks in a Change are those that have the same one.
 import { $, el, shortName, focusWhenReady } from './dom.js';
 import { plural, many, askFeatures, hideFeatures } from './summary.js';
-import { get, put } from './api.js';
-import { queue, creating, onReopen } from './pending.js';
+import { get, put, post } from './api.js';
+import { queue, creating, onReopen, refusal } from './pending.js';
 
 export const isChange = (issue) => /^change( request)?$/i.test(issue.type);
 
@@ -57,7 +57,7 @@ export function changeSection(release, changes, saved) {
       type: 'button', className: `state${bad ? ' bad' : done(change.status) ? ' ok' : ''}`,
       disabled: change.unsaved === 'waiting' || change.unsaved === 'saving',
       title: bad ? 'Not moved. See Pending.' : change.unsaved ? 'Being saved' : 'Change status',
-      onclick: () => openMove(change),
+      onclick: () => openMove(change, saved),
     }, change.unsaved && !bad ? `${change.status}…` : `${change.status} ▾`);
   };
   // A colour apiece, only to tell the Changes apart.
@@ -132,8 +132,70 @@ function tie(rows) {
 
 let moving = 0;
 
+// Why the last move was refused, two lines of it until asked for.
+function showRefusal(change) {
+  const why = refusal(change.key);
+  const box = $('move-refused');
+  box.hidden = !why;
+  if (!why) return;
+  const text = el('span', { className: 'why' }, el('b', {}, 'Last move was refused. '), why);
+  const all = el('button', {
+    type: 'button', className: 'link',
+    onclick: () => { all.textContent = text.classList.toggle('all') ? 'Show less' : 'Show all'; },
+  }, 'Show all');
+  box.replaceChildren(text, all);
+}
+
+// Asks before pressing a button: what it does is the plugin's business, not known here.
+function confirmRun(change, button, done) {
+  $('run-title').textContent = `Run "${button.label}"?`;
+  $('run-about').textContent = `On ${change.key}. This button belongs to a Jira plugin, so Pulse does not know what it does.`;
+  $('run-status').textContent = '';
+  const go = $('run-go');
+  go.disabled = false;
+  go.onclick = async () => {
+    go.disabled = true;
+    $('run-status').textContent = 'Sending…';
+    try {
+      const { message } = await post(`/api/change-buttons/${change.key}`, { id: button.id });
+      $('change-run').close();
+      done(message);
+    } catch (e) {
+      go.disabled = false;
+      $('run-status').textContent = `Not run. ${e.message}`;
+    }
+  };
+  $('change-run').showModal();
+  go.focus();
+}
+$('run-cancel').onclick = () => $('change-run').close();
+
+// The buttons plugins add to the Change in Jira, under the moves.
+async function showButtons(change, request, saved) {
+  const box = $('move-buttons');
+  box.replaceChildren();
+  let buttons;
+  try {
+    ({ data: buttons } = await get(`/api/change-buttons/${change.key}`));
+  } catch (e) {
+    if (request === moving) box.replaceChildren(el('p', { className: 'muted' }, `The buttons from Jira could not be read. ${e.message}`));
+    return;
+  }
+  if (request !== moving || !buttons.length) return;
+  const said = el('p', { className: 'muted', role: 'status' });
+  const done = (message) => {
+    said.textContent = message || 'Sent to Jira. Reading the Change again…';
+    saved();
+  };
+  box.replaceChildren(el('p', { className: 'muted' }, 'Buttons from your Jira'),
+    el('div', { className: 'row' }, ...buttons.map((button) => (button.run
+      ? el('button', { type: 'button', className: 'plain', onclick: () => confirmRun(change, button, done) }, button.label)
+      : el('a', { className: 'plain', href: change.url, target: '_blank', rel: 'noopener noreferrer', title: 'Pressed in Jira' }, `${button.label} ↗`)))),
+    said);
+}
+
 // Moves a Change to its next status, asking for what that step shows.
-async function openMove(change) {
+async function openMove(change, saved) {
   const request = ++moving;
   const pick = $('move-pick');
   const save = $('move-save');
@@ -148,6 +210,8 @@ async function openMove(change) {
   $('change-move').showModal();
   $('change-move').tabIndex = -1;
   $('change-move').focus();
+  showRefusal(change);
+  showButtons(change, request, saved);
 
   let moves = [];
   let inputs = [];

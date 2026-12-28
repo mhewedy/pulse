@@ -1,5 +1,6 @@
 // What's new, newest first. Add an entry with each release.
 export const NOTES = [
+  { version: '0.1.55', changes: ['Release: the buttons your Jira plugins add to a Change are in its status box, and ScriptRunner ones can be run from there.', 'Release: the status box shows why the last move was refused.'] },
   { version: '0.1.54', changes: ['A project or sprint you have opened before shows at once, and updates when Jira answers.'] },
   { version: '0.1.53', changes: ['Board: a first visit sets up the team before showing the board; the Team button stands out while someone has no group, and each group lists its statuses.'] },
   { version: '0.1.52', changes: ['Board: Team button to put people in groups, including your own; asked once per project.', 'Board: press the ⚠ count (or w) to see only the cards that need action.', 'Ctrl+Tab and Ctrl+Shift+Tab move between tabs in the desktop app.', 'Release: Hide opens a clearer menu.'] },

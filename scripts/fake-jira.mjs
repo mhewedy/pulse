@@ -207,8 +207,19 @@ createServer(async (req, res) => {
     return send(200, version);
   }
 
+  if (pathname === '/rest/scriptrunner/latest/custom/restartBuild') {
+    console.log('PRESSED restart', req.url);
+    return send(200, { title: 'Restart', body: 'The build was <b>restarted</b>.' });
+  }
+
   const one = issues.find((i) => pathname === `/rest/api/2/issue/${i.key}` || pathname.startsWith(`/rest/api/2/issue/${i.key}/`));
   if (one) {
+    if (req.method === 'GET' && /expand=operations/.test(req.url)) {
+      const links = [{ id: 'action_id_1', label: 'Deploy', href: '/secure/WorkflowUIDispatcher.jspa?id=1' },
+        { id: 'restart', label: 'Restart build', href: `/rest/scriptrunner/latest/custom/restartBuild?key=${one.key}` },
+        { id: 'sync', label: 'Fix sync', href: `/rest/cb-automation/latest/project/1/rule/2/execute/${one.key}` }];
+      return send(200, { key: one.key, operations: { linkGroups: [{ groups: [{ links }] }] } });
+    }
     if (req.method === 'GET') {
       const transitions = one.key === 'ORB-3' ? [{ ...close, fields: reason }] : movesFor(one);
       // Planned start is on the create screen only, so it cannot be edited.
