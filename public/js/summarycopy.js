@@ -1,8 +1,6 @@
 // "Copy summary": what is sent about a release, to its testers for one. It goes to the clipboard only.
 import { el } from './dom.js';
 
-const URLS = /(https?:\/\/\S+)/;
-
 // Jira writes a link as "[text|address]" or "[address]".
 const unmarked = (text) => text.replace(/\[(?:([^|\]\n]*)\|)?(https?:\/\/[^\]\s|]+)(?:\|[^\]\n]*)?\]/g,
   (all, name, url) => (name && !name.startsWith('http') ? `${name}: ${url}` : url));
@@ -18,13 +16,20 @@ function lines(change) {
   ];
 }
 
+// "-next" only marks the release in hand, so it is not written out.
+function title(release) {
+  const name = release.name.replace(/[-_ ]next$/i, '');
+  return /^release\b/i.test(name) ? name : `Release ${name}`;
+}
+
+// The MRF has a line of its own, so its line in the description is left out.
+const described = (release) => (release.description ?? '').split(/\r?\n/).filter((line) => !/^\s*MRF\b/i.test(line)).join('\n').trim();
+
 // planned is the date as the card words it, tasks the address of the search for them.
 function textFor({ release, planned, mrf, tasks, changes }) {
-  const name = release.name.replace(/[-_ ]next$/i, '');
-  // The MRF has a line of its own below, so its line in the description is left out.
-  const about = unmarked(release.description ?? '').split(/\r?\n/).filter((line) => !/^\s*MRF\b/i.test(line)).join('\n').trim();
+  const about = unmarked(described(release));
   return [
-    `${/^release\b/i.test(name) ? name : `Release ${name}`} – ready for your testing`,
+    title(release),
     ...(planned ? [`Planned: ${planned}`] : []),
     ...(about ? [about] : []),
     '',
@@ -35,17 +40,52 @@ function textFor({ release, planned, mrf, tasks, changes }) {
   ].join('\n');
 }
 
-// The same text, with its addresses clickable where the paste takes formatting.
-function formatted(text) {
-  const line = (written) => el('div', {}, ...(written ? written.split(URLS)
-    .map((part, at) => (at % 2 ? el('a', { href: part }, part) : part.replace(/ {2}/g, '\u00a0\u00a0'))) : [el('br')]));
-  return el('div', {}, ...text.split('\n').map(line)).innerHTML;
+// For where the paste takes formatting: the names are the links, and no address is shown.
+const link = (url, name) => el('a', { href: url }, name);
+const dotted = (parts) => parts.flatMap((part, at) => (at ? [' · ', part] : [part]));
+
+function item(change) {
+  const { builds = [], buildStatus } = change;
+  const one = builds.length === 1;
+  const built = builds.map((b) => {
+    const name = b.url ? `Build #${b.id}` : `Build ${b.id}`;
+    return el('span', {}, b.url ? link(b.url, name) : name, one && buildStatus ? ` (${buildStatus})` : '');
+  });
+  return el('li', {}, link(change.url, change.key), ' ', ...dotted([change.summary, ...(change.rfc ? [`RFC ${change.rfc}`] : []), change.status,
+    ...built, ...(!one && buildStatus ? [`Pipeline: ${buildStatus}`] : [])]));
 }
 
-async function copy(text) {
+// The description as written, with Jira's "[text|address]" as a link.
+function written(line) {
+  const parts = line.split(/(\[(?:[^|\]\n]*\|)?https?:\/\/[^\]\s|]+(?:\|[^\]\n]*)?\]|https?:\/\/[^\s\]|]*[^\s\]|.,;:!?])/);
+  return parts.map((part, at) => {
+    if (!(at % 2)) return part;
+    const [first, second] = part.replace(/^\[|\]$/g, '').split('|');
+    const url = second?.startsWith('http') ? second : first;
+    return link(url, url === first ? url : first);
+  });
+}
+
+function formatted({ release, planned, mrf, tasks, changes }) {
+  const line = (...parts) => el('div', {}, ...parts);
+  const gap = () => line(el('br'));
+  const about = described(release);
+  const links = [...(release.url ? [link(release.url, 'Release in Jira')] : []),
+    ...mrf.map((url, at) => link(url, mrf.length > 1 ? `MRF ${at + 1}` : 'MRF')),
+    ...(tasks ? [link(tasks, 'All tasks')] : [])];
+  return el('div', {},
+    line(el('b', {}, title(release))),
+    ...(planned ? [line(`Planned: ${planned}`)] : []),
+    ...(about ? about.split(/\r?\n/).map((text) => (text ? line(...written(text)) : gap())) : []),
+    ...(links.length ? [gap(), line(...dotted(links))] : []),
+    ...(changes.length ? [gap(), line(el('b', {}, 'Changes')), el('ul', {}, ...changes.map(item))] : [])).innerHTML;
+}
+
+async function copy(what) {
+  const text = textFor(what);
   const as = (type, value) => new Blob([value], { type });
   try {
-    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': as('text/plain', text), 'text/html': as('text/html', formatted(text)) })]);
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': as('text/plain', text), 'text/html': as('text/html', formatted(what)) })]);
   } catch {
     await navigator.clipboard.writeText(text);
   }
@@ -54,7 +94,7 @@ async function copy(text) {
 export function summaryButton(what) {
   const button = el('button', { type: 'button', className: 'plain', title: 'Copy the release summary: links, MRF, Changes and builds' }, '⧉ Copy summary');
   button.onclick = async () => {
-    const ok = await copy(textFor(what)).then(() => true, () => false);
+    const ok = await copy(what).then(() => true, () => false);
     button.textContent = ok ? '✓ Copied' : 'Not copied';
     setTimeout(() => { button.textContent = '⧉ Copy summary'; }, 2000);
   };
