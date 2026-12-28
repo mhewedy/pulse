@@ -8,6 +8,7 @@ import { copyKey, WARM_AFTER } from './board.js';
 import { get, post, put } from './api.js';
 import { queue } from './pending.js';
 import { changeSection, isChange } from './changes.js';
+import { summaryButton } from './summarycopy.js';
 import { infoButton } from './info.js';
 
 const DAY = 86_400_000;
@@ -458,6 +459,9 @@ function card(release, pace, since) {
           ...hideButtons(release).flatMap((part) => [el('span', { className: 'muted', ariaHidden: 'true' }, '·'), part]))),
       el('div', { className: 'release-verdict' },
         ...(release.unnamed || release.released ? [] : [el('button', { type: 'button', className: 'plain', onclick: () => addTasks(release) }, '+ Add tasks')]),
+        // Once its Changes are read, so none is missing from what is copied.
+        ...(changes ? [summaryButton({ release, changes, mrf: pages, planned: release.due === null ? '' : label(release.due),
+          tasks: release.issues[0] ? searchFor(release.issues[0], jql.tagged()) : '' })] : []),
         // Its page in Jira, which lists everything in it.
         ...(release.url ? [el('a', { className: 'link', href: release.url, target: '_blank', rel: 'noopener noreferrer' }, 'Open in Jira ↗')] : []),
         ...mrf,
@@ -725,12 +729,15 @@ function searches(release) {
   const here = [`sprint = ${sprint}`, release.main && release.untagged && !release.unnamed ? `(${tagged} OR fixVersion is EMPTY)` : tagged];
   const elsewhere = [`(sprint is EMPTY OR sprint != ${sprint})`, tagged];
   const of = (...parts) => `${[...base, ...parts].join(' AND ')} ORDER BY status, assignee`;
-  return { here: (...more) => of(...here, ...more), elsewhere: (...more) => of(...elsewhere, ...more), untagged: () => of(`sprint = ${sprint}`, 'fixVersion is EMPTY') };
+  return { tagged: () => of(tagged), here: (...more) => of(...here, ...more), elsewhere: (...more) => of(...elsewhere, ...more), untagged: () => of(`sprint = ${sprint}`, 'fixVersion is EMPTY') };
 }
 
-// A link to the search and a button that copies it. "issue" is any in Jira, for its address.
+// The address of a search. "issue" is any in Jira, for its own.
+const searchFor = (issue, jql) => `${issue.url.split('/browse/')[0]}/issues/?jql=${encodeURIComponent(jql)}`;
+
+// A link to the search and a button that copies it.
 function linked(text, name, issue, jql) {
-  const url = `${issue.url.split('/browse/')[0]}/issues/?jql=${encodeURIComponent(jql)}`;
+  const url = searchFor(issue, jql);
   return el('span', { className: 'search-link' },
     el('a', { className: 'link', href: url, target: '_blank', rel: 'noopener noreferrer', title: `Open ${name} in Jira` }, `${text} ↗`),
     copyKey(null, url, `Copy the link to ${name}`));
