@@ -357,15 +357,17 @@ export async function putFeatures(req, res, project) {
   json(res, 200, { data: text.trim() });
 }
 
-// The releases this person does not want to see: some by their id, and every one whose name starts a certain way.
+// The releases this person does not want to see (some by their id, and every one whose name starts a certain way),
+// and those kept at the top.
 export async function putHiddenReleases(req, res, project) {
   if (!mayWrite(req)) return json(res, 403, { error: 'Forbidden' });
   const body = await readJson(req).catch(() => null);
   const list = (value, fits) => Array.isArray(value) && value.length <= 500 && value.every((v) => typeof v === 'string' && fits(v));
-  if (!list(body?.ids, (v) => /^\d{1,15}$/.test(v)) || !list(body?.prefixes, (v) => v.length > 1 && v.length <= 100)) {
+  if (!list(body?.ids, (v) => /^\d{1,15}$/.test(v)) || !list(body?.prefixes, (v) => v.length > 1 && v.length <= 100)
+    || !list(body?.pinned ?? [], (v) => /^\d{1,15}$/.test(v))) {
     return json(res, 400, { error: 'Invalid list of releases' });
   }
-  const kept = { ids: body.ids, prefixes: body.prefixes };
+  const kept = { ids: body.ids, prefixes: body.prefixes, pinned: body.pinned ?? [] };
   writeSetting(`hidden releases ${project}`, JSON.stringify(kept));
   json(res, 200, { data: kept });
 }

@@ -1,5 +1,6 @@
 // What's new, newest first. Add an entry with each release.
 export const NOTES = [
+  { version: '0.1.58', changes: ['Release: Pin keeps a release at the top of the tab, even once it is released.'] },
   { version: '0.1.57', changes: ['Release: the copied summary pastes with named links instead of long addresses.'] },
   { version: '0.1.56', changes: ['Release: Copy summary copies a release\'s links, MRF, Changes and builds, ready to share.'] },
   { version: '0.1.55', changes: ['Release: the buttons your Jira plugins add to a Change are in its status box, and ScriptRunner ones can be run from there.', 'Release: the status box shows why the last move was refused.'] },

@@ -27,18 +27,19 @@ let showLoose = false;
 let showReleased = false;
 let showOthers = false;
 let showHidden = false;
-let hidden = { project: '', ids: [], prefixes: [], read: false }; // releases not wanted on this tab
+let hidden = { project: '', ids: [], prefixes: [], pinned: [], read: false }; // releases not wanted on this tab, and those kept at its top
+let listed = []; // the releases as last drawn
 
 async function readHidden() {
   const project = $('project').value;
   if ($('view-release').hidden || !project || hidden.project === project) return;
-  hidden = { project, ids: [], prefixes: [], read: false };
+  hidden = { project, ids: [], prefixes: [], pinned: [], read: false };
   const asked = hidden;
   try {
     Object.assign(asked, (await get(`/api/project/${project}/hidden-releases`)).data, { read: true });
   } catch {
     // Asked again at the next render, rather than saved over with an empty list.
-    hidden = { project: '', ids: [], prefixes: [], read: false };
+    hidden = { project: '', ids: [], prefixes: [], pinned: [], read: false };
     return;
   }
   render();
@@ -49,13 +50,15 @@ const prefixOf = (name) => name.match(/^(\D*?[-_ .]+)v?\d/)?.[1] ?? '';
 const ruleFor = (release) => hidden.prefixes.find((p) => release.name.startsWith(p));
 const isHidden = (release) => !release.unnamed && (hidden.ids.includes(release.id) || Boolean(ruleFor(release)));
 
-async function keepHidden(ids, prefixes) {
+const isPinned = (release) => !release.unnamed && hidden.project === $('project').value && hidden.pinned.includes(release.id);
+
+async function keepHidden(ids, prefixes, pinned = hidden.pinned) {
   const { project } = hidden;
-  const before = { ids: hidden.ids, prefixes: hidden.prefixes };
-  Object.assign(hidden, { ids, prefixes });
+  const before = { ids: hidden.ids, prefixes: hidden.prefixes, pinned: hidden.pinned };
+  Object.assign(hidden, { ids, prefixes, pinned });
   render();
   try {
-    await put(`/api/project/${project}/hidden-releases`, { ids, prefixes });
+    await put(`/api/project/${project}/hidden-releases`, { ids, prefixes, pinned });
   } catch (e) {
     Object.assign(hidden, before);
     render();
@@ -77,6 +80,18 @@ document.addEventListener('click', (event) => {
   render();
 });
 
+// Keeps a release at the top of the tab. The focus follows its card there.
+function pinButtons(release) {
+  if (release.unnamed || !hidden.read || isHidden(release)) return [];
+  const on = isPinned(release);
+  const button = el('button', { type: 'button', className: 'link', onclick: () => {
+    keepHidden(hidden.ids, hidden.prefixes, on ? hidden.pinned.filter((id) => id !== release.id) : [...hidden.pinned, release.id]);
+    document.querySelector(`[data-pin="${release.id}"]`)?.focus();
+  } }, on ? 'Unpin' : 'Pin');
+  button.dataset.pin = release.id;
+  return [button];
+}
+
 function hideButtons(release) {
   if (release.unnamed || !hidden.read) return [];
   const button = (text, onclick, more = {}) => el('button', { type: 'button', className: 'link', onclick, ...more }, text);
@@ -87,7 +102,8 @@ function hideButtons(release) {
       hidden.ids.filter((id) => id !== release.id), hidden.prefixes.filter((p) => !release.name.startsWith(p))))];
   }
   const prefix = prefixOf(release.name);
-  const only = () => keepHidden([...hidden.ids, release.id], hidden.prefixes);
+  // What is hidden is no longer pinned.
+  const only = () => keepHidden([...hidden.ids, release.id], hidden.prefixes, hidden.pinned.filter((id) => id !== release.id));
   const open = Boolean(prefix && toggled.get(hideKey(release)));
   const trigger = button(prefix ? 'Hide ▾' : 'Hide', prefix ? () => openHide(release, !open) : only,
     prefix ? { ariaExpanded: String(open) } : {});
@@ -108,7 +124,8 @@ function hideButtons(release) {
     ...(open ? [el('div', { className: 'hide-menu' },
       item('Hide this release', `Only ${release.name}`, only),
       item(`Hide all ${family(prefix)} releases`, `Every name starting “${prefix}”, new ones too`,
-        () => keepHidden(hidden.ids, [...hidden.prefixes, prefix])),
+        () => keepHidden(hidden.ids, [...hidden.prefixes, prefix],
+          hidden.pinned.filter((id) => !listed.some((v) => v.id === id && v.name.startsWith(prefix))))),
       el('small', { className: 'muted' }, 'Only in Pulse, not in Jira · Esc to close'))] : []))];
 }
 // The ticked issues, each with the version of the card it was ticked on, or null.
@@ -256,11 +273,12 @@ function releases(among, others) {
     loose: loose.filter((i) => phaseOf(i) !== 'dev'),
     list: all.map((v) => ({ ...v, here: v.main ? [...v.tagged, ...loose] : v.tagged }))
       // Old versions nothing here belongs to are left out.
-      .filter((v) => v.here.length || (!v.released && (v.due === null || v.due >= startOfDay(Date.now()))))
+      .filter((v) => isPinned(v) || v.here.length || (!v.released && (v.due === null || v.due >= startOfDay(Date.now()))))
       // To a closed sprint, a release without any of its issues is another one, shown when asked for.
-      .map((v) => ({ ...v, other: sprint?.state === 'closed' && !v.released && !v.here.length }))
+      .map((v) => ({ ...v, pinned: isPinned(v) }))
+      .map((v) => ({ ...v, other: sprint?.state === 'closed' && !v.released && !v.here.length && !v.pinned }))
       .map((v) => ({ ...v, issues: [...v.here, ...v.outside] }))
-      .sort((a, b) => Boolean(b.main) - Boolean(a.main) || (a.due ?? Infinity) - (b.due ?? Infinity)),
+      .sort((a, b) => b.pinned - a.pinned || Boolean(b.main && !b.pinned) - Boolean(a.main && !a.pinned) || (a.due ?? Infinity) - (b.due ?? Infinity)),
   };
 }
 
@@ -441,7 +459,7 @@ function card(release, pace, since) {
   const told = stepped && !left;
   const pill = !told || verdict.tone === 'late';
 
-  const box = el('section', { className: 'card release' },
+  const box = el('section', { className: `card release${release.pinned ? ' pinned' : ''}` },
     el('div', { className: 'release-top' },
       el('div', { className: 'release-title' },
         el('h3', {}, el('button', { type: 'button', ariaExpanded: String(open), onclick: flip(release.id, open) },
@@ -450,13 +468,14 @@ function card(release, pace, since) {
         ...(release.unnamed ? [] : [el('span', { className: `version-state${release.released ? ' ok' : ''}`, title: 'Status of this version in Jira' },
           release.released ? 'Released' : 'Unreleased')]),
         ...(release.main && !release.unnamed ? [el('span', { className: 'version-state plain-state' }, 'Sprint release')] : []),
+        ...(release.pinned ? [el('span', { className: 'version-state' }, 'Pinned')] : []),
         // The date, the description and, after them, the button that changes all three.
         el('span', { className: 'release-line' },
           el('span', { className: 'muted when' }, when),
           ...about(release).flatMap((text) => [el('span', { className: 'muted', ariaHidden: 'true' }, '·'), text]),
           ...(release.unnamed || release.released ? [] : [el('span', { className: 'muted', ariaHidden: 'true' }, '·'),
             el('button', { type: 'button', className: 'link', onclick: () => openForm(release) }, 'Edit')]),
-          ...hideButtons(release).flatMap((part) => [el('span', { className: 'muted', ariaHidden: 'true' }, '·'), part]))),
+          ...[...pinButtons(release), ...hideButtons(release)].flatMap((part) => [el('span', { className: 'muted', ariaHidden: 'true' }, '·'), part]))),
       el('div', { className: 'release-verdict' },
         ...(release.unnamed || release.released ? [] : [el('button', { type: 'button', className: 'plain', onclick: () => addTasks(release) }, '+ Add tasks')]),
         // Once its Changes are read, so none is missing from what is copied.
@@ -757,9 +776,10 @@ export function renderRelease() {
   const pace = activity ? sprintPace(new Set(among.map((i) => i.key))) : undefined;
   const since = new Map((activity ?? []).map((a) => [a.key, a.since]));
   const { list, loose } = releases(among, others);
+  listed = list;
   const unwanted = hidden.project === $('project').value ? list.filter(isHidden) : [];
   const shown = list.filter((v) => !unwanted.includes(v));
-  const released = shown.filter((v) => v.released);
+  const released = shown.filter((v) => v.released && !v.pinned);
   const elsewhere = shown.filter((v) => v.other);
   body.replaceChildren(
     el('div', { className: 'release-head' },
@@ -769,7 +789,7 @@ export function renderRelease() {
       infoButton('release'))),
     ...(apart.error ? [el('p', { className: 'muted' }, `Issues outside the sprint could not be read, so releases may be short. ${apart.error}`)] : []),
     ...(known.error ? [el('p', { className: 'muted' }, `The list of versions could not be read. ${known.error}`)] : []),
-    ...shown.filter((v) => !v.released && !v.other).map((release) => card(release, pace, since)),
+    ...shown.filter((v) => v.pinned || (!v.released && !v.other)).map((release) => card(release, pace, since)),
     ...(elsewhere.length ? [el('button', { type: 'button', className: 'link show-released', ariaExpanded: String(showOthers), onclick: () => { showOthers = !showOthers; render(); } },
       `${showOthers ? '▾ Hide' : '▸ Show'} ${elsewhere.length} other open ${elsewhere.length === 1 ? 'release' : 'releases'}`)] : []),
     ...(showOthers ? elsewhere.map((release) => card(release, pace, since)) : []),
